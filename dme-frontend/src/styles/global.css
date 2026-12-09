@@ -1228,7 +1228,7 @@ body.dark .bottom-nav {
 /* ===== Bottom Navigation ===== */
 /* In-flow spacer: keeps page content clear of the fixed bottom nav */
 .bottom-nav-spacer {
-  height: calc(72px + env(safe-area-inset-bottom, 0px));
+  height: calc(28px + env(safe-area-inset-bottom, 0px));
   flex-shrink: 0;
   pointer-events: none;
 }
