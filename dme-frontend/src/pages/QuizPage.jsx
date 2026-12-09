@@ -48,7 +48,8 @@ export default function QuizPage() {
       setAnsweredQuestionId(null); // Reset answered question ID
     } catch (error) {
       if (error.response?.status === 404) {
-        setQuizState('ENDED');
+        // 404 can mean "Quiz not live" (LOCKED state) as well as "ended".
+        // Keep the authoritative state from /quiz/status instead of forcing ENDED.
       } else if (error.response?.status !== 401 && error.response?.status !== 429) {
         // Don't log 401 or 429 errors - they're handled elsewhere
       }
