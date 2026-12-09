@@ -47,8 +47,6 @@ body {
   background-color: var(--white);
   color: var(--black);
   transition: background 0.4s ease, color 0.4s ease;
-  /* Reserve room for the fixed bottom navigation so it never covers page content */
-  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 body.dark {
   background-color: var(--bg-dark);
@@ -1228,6 +1226,13 @@ body.dark .bottom-nav {
 
 
 /* ===== Bottom Navigation ===== */
+/* In-flow spacer: keeps page content clear of the fixed bottom nav */
+.bottom-nav-spacer {
+  height: calc(72px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 .bottom-nav {
   position: fixed;
   bottom: 0;

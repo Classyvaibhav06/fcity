@@ -96,7 +96,10 @@ function AppContent() {
 
       {/* bottom nav hidden on login, register, forgot-password, and admin routes */}
       {!isAdminRoute && !shouldHideBottomNav && (
-        <BottomNavBar onProfileClick={handleOpenDrawer} />
+        <>
+          <div className="bottom-nav-spacer" aria-hidden="true" />
+          <BottomNavBar onProfileClick={handleOpenDrawer} />
+        </>
       )}
 
       <ProfileDrawer 
