@@ -68,6 +68,7 @@ const translations = {
     latestNotes: "Latest Notes",
     search: "Search...",
     notes: "Notes",
+    userNotes: "User Notes",
 
     // Home Page
     createBlog: "Create Blog",
@@ -248,6 +249,7 @@ const translations = {
     latestNotes: "नवीनतम नोट्स",
     search: "खोजें...",
     notes: "नोट्स",
+    userNotes: "उपयोगकर्ता के नोट्स",
 
     // Home Page
     createBlog: "ब्लॉग बनाएं",
