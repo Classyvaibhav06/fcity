@@ -162,7 +162,7 @@ API.interceptors.response.use(
 
     const message =
       (typeof error?.response?.data === 'string' ? error.response.data :
-       error?.response?.data?.message) ||
+       error?.response?.data?.message || error?.response?.data?.error) ||
       error?.message ||
       "Network error occurred. Please try again.";
 
@@ -174,8 +174,13 @@ API.interceptors.response.use(
         // Reset after 1 minute
         setTimeout(() => { hasShownRateLimitAlert = false; }, 60000);
       }
-    } else if (error.response?.status !== 401 && !isNetworkError) {
-      // Don't show alerts for 401 or network errors during quiz
+    } else if (
+      error.response?.status !== 401 &&
+      !isNetworkError &&
+      !(error.response?.status === 404 && isQuizEndpoint)
+    ) {
+      // No alerts for 401, network errors, or expected quiz-state 404s
+      // (e.g. "Quiz not live" — the quiz page handles those states inline)
       showAlert(message, 'danger', 3000);
     }
 

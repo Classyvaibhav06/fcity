@@ -574,7 +574,7 @@ export default function WinnersPage() {
           {user && (
             <div style={{ marginTop: '20px' }}>
               <button 
-                onClick={() => window.location.href = '/quiz'}
+                onClick={() => navigate('/quiz')}
                 style={{
                   padding: '12px 24px',
                   backgroundColor: '#007bff',
