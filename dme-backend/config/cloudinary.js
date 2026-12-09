@@ -1,10 +1,11 @@
 // config/cloudinary.js
+import 'dotenv/config';
 import { v2 as cloudinary } from 'cloudinary';
 
 cloudinary.config({
-  cloud_name: 'dabplosxc',
-  api_key: '445649812817231',
-  api_secret: '7pCh23fqdR7Ono-FD1KA1IdGhl4'
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
 export default cloudinary;
