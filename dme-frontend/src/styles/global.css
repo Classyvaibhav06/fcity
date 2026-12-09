@@ -47,6 +47,8 @@ body {
   background-color: var(--white);
   color: var(--black);
   transition: background 0.4s ease, color 0.4s ease;
+  /* Reserve room for the fixed bottom navigation so it never covers page content */
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 body.dark {
   background-color: var(--bg-dark);
