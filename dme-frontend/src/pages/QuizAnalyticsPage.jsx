@@ -226,7 +226,7 @@ export default function QuizAnalyticsPage() {
         {/* Live Quiz Analytics Section */}
         {liveQuizAnalytics && todayQuiz?.isLive && (
           <div className="live-quiz-analytics" style={{
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
             padding: '20px',
             borderRadius: '12px',
             marginBottom: '20px',

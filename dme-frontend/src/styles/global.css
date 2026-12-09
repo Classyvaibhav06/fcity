@@ -22,7 +22,7 @@
   /* Light accents */
   --light-pink: #ffebee;
   --light-cream: #fff7f7;
-  --light-rose: #eef2ff;
+  --light-rose: #ffe6e6;
 
   /* Brand gradient (header, avatars, buttons) */
   --brand-grad-1: #3b060e;
@@ -31,7 +31,7 @@
   /* Semantic colors used in this file */
   --danger-dark: #8b0000;
   --success-dark: #006400;
-  --deep-red: #b91c1c;
+  --deep-red: #660000;
   --info-dark-1: #1f1f1f;
   --info-dark-2: #292929;
   --fee-bg: #fff0f0;
@@ -255,8 +255,8 @@ body.dark .container::before {
   border-radius: 25px;
   background: radial-gradient(
     circle,
-   rgb(99, 102, 241) 0%,
-    rgb(49, 46, 129) 50%,
+   rgb(102, 0, 0) 0%,
+    rgb(59, 6, 14) 50%,
     transparent 70%);
   filter: blur(20px);      /* glow spreads outside only */
   z-index: -1;
@@ -2579,7 +2579,7 @@ body.dark .action-button.secondary:hover {
     margin-bottom: 30px;
     margin-top: -14px;
     padding: 20px;
-    background: linear-gradient(135deg, #4338ca, #312e81);
+    background: linear-gradient(135deg, #660000, #330000);
     color: white;
     border-radius: 16px;
     box-shadow: 0 10px 30px  rgb(0, 0, 0, 0.4);
@@ -2597,7 +2597,7 @@ body.dark .action-button.secondary:hover {
   margin-bottom: 30px;
   margin-top: -14px;
   padding: 20px;
-  background: linear-gradient(160deg, #4338ca, #4338ca, #4f46e5, #4f46e5, #4338ca, #4338ca, #4338ca);
+  background: linear-gradient(160deg, #660000, #660000, #750000, #750000, #660000, #660000, #660000);
   color: white;
   border-radius: 16px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
@@ -4633,7 +4633,12 @@ body.dark .delete-progress .progress-text { color: #eee; }
 /* Mobile (480px and below) - Consolidated below */
 
 /* Very small mobile (320px and below) */
-@media (max-width: 320px) {
+/* @media (max-width: 320px) {
+  header h2 {
+    font-size: 14px;
+  } */
+  /* } */
+  
   .auth-box {
     padding: 15px 10px;
     color: white;
@@ -4666,7 +4671,10 @@ body.dark .delete-progress .progress-text { color: #eee; }
     font-size: 13px;
     padding: 8px 10px;
   }
-}
+
+
+
+
 
 header {
   background: linear-gradient(to right, var(--brand-grad-1), var(--brand-grad-2));
@@ -4755,8 +4763,6 @@ header h2 {
 
 
 
-/* Consolidated mobile continuation (was missing its media wrapper) */
-@media (max-width: 480px) {
   /* Auth Pages */
   .auth-container { padding: 15px; }
   .auth-box { 
@@ -4877,7 +4883,7 @@ header h2 {
   .countdown-wrapper { padding: 15px; gap: 15px; }
   .countdown-item span { font-size: 24px; }
   .countdown-item .label { font-size: 12px; }
-}
+/* } */
 
 /* Landscape orientation adjustments */
 /* @media (max-height: 500px) and (orientation: landscape) {

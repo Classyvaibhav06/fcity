@@ -169,71 +169,238 @@ export default function UserBlogsPage() {
         <h2>{t("userNotes").toUpperCase()}</h2>
       </header>
 
-      <div className="blogs-page">
+      <div className="home-container">
         {blogUser && (
-          <section className="profile-hero">
-            <div className="profile-identity">
-              <div className="profile-avatar-lg">
-                {blogUser.profileImage ? (
-                  <img
-                    src={getImageURL(blogUser.profileImage)}
-                    alt={blogUser.username || blogUser.fullName}
-                    onError={(e) => (e.currentTarget.style.display = "none")}
-                  />
-                ) : (
-                  <span>
-                    {(blogUser.fullName || blogUser.username || "U")
-                      .charAt(0)
-                      .toUpperCase()}
-                  </span>
-                )}
+          <div
+            className="glass-premium-card"
+            style={{
+              marginBottom: "25px",
+              padding: "22px",
+              background: "rgba(255, 255, 255, 0.15)",
+              backdropFilter: "blur(12px)",
+              WebkitBackdropFilter: "blur(12px)",
+              borderRadius: "18px",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
+              boxShadow: "0 10px 35px rgba(0,0,0,0.2)",
+            }}
+          >
+            {/* TOP ROW: Avatar + Stats */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                alignItems: "center",
+              }}
+            >
+              {/* Avatar & Name */}
+              <div style={{ display: "flex", alignItems: "center", gap: "15px" }}>
+                <div style={{ position: "relative", width: 65, height: 65 }}>
+                  {blogUser.profileImage ? (
+                    <img
+                      src={getImageURL(blogUser.profileImage)}
+                      alt={blogUser.username || blogUser.fullName}
+                      style={{
+                        width: "65px",
+                        height: "65px",
+                        borderRadius: "50%",
+                        objectFit: "cover",
+                      }}
+                      onError={(e) => (e.target.style.display = "none")}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "65px",
+                        height: "65px",
+                        borderRadius: "50%",
+                        backgroundColor: "var(--color-primary)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "26px",
+                        fontWeight: "bold",
+                        color: "#fff",
+                      }}
+                    >
+                      {(blogUser.fullName || blogUser.username || "U")
+                        .charAt(0)
+                        .toUpperCase()}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "19px", color: "#fff" }}>
+                    {blogUser.fullName || blogUser.username || "Unknown User"}
+                  </h3>
+                  <p
+                    style={{
+                      margin: 0,
+                      color: "rgba(255,255,255,0.7)",
+                      fontSize: "14px",
+                    }}
+                  >
+                    @{blogUser.username || "user"}
+                  </p>
+                </div>
               </div>
-              <div className="profile-meta">
-                <h1>{blogUser.fullName || blogUser.username || "Unknown User"}</h1>
-                <p className="profile-handle">@{blogUser.username || "user"}</p>
-                <p className="profile-joined">Joined {joinedDate}</p>
+
+              {/* Stats: Likes + Blogs */}
+              <div
+                style={{
+                  display: "flex",
+                  gap: "40px",
+                  alignItems: "center",
+                  marginTop: "10px",
+                }}
+              >
+                <div style={{ textAlign: "center" }}>
+                  <div
+                    style={{
+                      fontSize: "22px",
+                      fontWeight: "700",
+                      background: "linear-gradient(45deg, gold, orange)",
+                      WebkitBackgroundClip: "text",
+                      WebkitTextFillColor: "transparent",
+                      transition: "transform 0.3s",
+                      transform: statsStarAnim ? "scale(1.25) rotate(-10deg)" : "none",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <span
+                      style={{
+                        marginRight: "6px",
+                        fontSize: "15px",
+                        transition: "transform 0.3s",
+                        transform: statsStarAnim ? "scale(1.5) rotate(-20deg)" : "none",
+                        filter: statsStarAnim ? "drop-shadow(0 0 6px gold)" : "none",
+                      }}
+                      aria-label="stats-star"
+                    ></span>
+                    {totalLikesLive}+
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      letterSpacing: "1px",
+                      color: "rgba(255,255,255,0.7)",
+                      fontWeight: "500",
+                    }}
+                  >
+                    LIKES
+                  </div>
+                </div>
+
+                <div style={{ textAlign: "center" }}>
+                  <div
+                    style={{
+                      fontSize: "22px",
+                      fontWeight: "700",
+                      background: "linear-gradient(45deg, #00f5ff, #008cff)",
+                      WebkitBackgroundClip: "text",
+                      WebkitTextFillColor: "transparent",
+                    }}
+                  >
+                    {totalBlogs}+
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      letterSpacing: "1px",
+                      color: "rgba(255,255,255,0.7)",
+                      fontWeight: "500",
+                    }}
+                  >
+                    BLOGS
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="profile-stats">
-              <div className="profile-stat">
-                <span className="profile-stat-value">{totalLikesLive}</span>
-                <span className="profile-stat-label">Likes</span>
+            {/* DIVIDER */}
+            <div
+              style={{
+                height: "1px",
+                background: "rgba(255,255,255,0.15)",
+                margin: "20px 0",
+              }}
+            />
+
+            {/* BOTTOM ROW: Quizzes + Joined */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-around",
+                flexWrap: "wrap",
+                gap: "20px",
+              }}
+            >
+              <div style={{ textAlign: "center" }}>
+                <div
+                  style={{
+                    fontSize: "16px",
+                    fontWeight: "700",
+                    color: "#ffffff",
+                  }}
+                >
+                  {totalQuizzes}
+                </div>
+                <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)" }}>
+                  QUIZZES
+                </div>
               </div>
-              <div className="profile-stat">
-                <span className="profile-stat-value">{totalBlogs}</span>
-                <span className="profile-stat-label">Notes</span>
-              </div>
-              <div className="profile-stat">
-                <span className="profile-stat-value">{totalQuizzes}</span>
-                <span className="profile-stat-label">Quizzes</span>
+
+              <div style={{ textAlign: "center" }}>
+                <div
+                  style={{
+                    fontSize: "16px",
+                    fontWeight: "700",
+                    color: "#ffffff",
+                  }}
+                >
+                  {joinedDate}
+                </div>
+                <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)" }}>
+                  JOINED
+                </div>
               </div>
             </div>
-          </section>
+          </div>
         )}
 
         {/* SEARCH + POSTS */}
-        <div className="blogs-heading">
-          <h2>
-            {blogUser?.fullName || blogUser?.username || "User"}'s {t("notes")}
-          </h2>
-          <span className="blogs-count">
-            {filteredBlogs.length} {filteredBlogs.length === 1 ? "note" : "notes"}
-          </span>
-        </div>
+        <h2
+          style={{
+            fontSize: "15px",
+            fontWeight: "bold",
+            color: "var(--color-primary)",
+            margin: "5px 0 15px 0",
+            letterSpacing: "0.5px",
+          }}
+        >
+          📝 {blogUser?.fullName || blogUser?.username || "User"}'s {t("notes")}
+        </h2>
 
-        <div className="blogs-search">
-          <span className="blogs-search-icon" aria-hidden="true">
-            🔍
-          </span>
-          <input
-            id="searchBar2"
-            placeholder={t("search")}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            aria-label={t("search")}
-          />
-        </div>
+        <input
+          id="searchBar2"
+          placeholder={t("search")}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{
+            display: "block",
+            width: "100%",
+            maxWidth: "400px",
+            margin: "0 auto 25px auto",
+            padding: "10px 15px",
+            fontSize: "16px",
+            border: "1px solid gainsboro",
+            borderRadius: "30px",
+            outline: "none",
+          }}
+        />
 
         <div id="postListHome">
           {loading && <p style={{ textAlign: "center" }}>⌛️{t("loadingNotes")}</p>}
@@ -391,8 +558,8 @@ function PostCard({ post, onLike, currentUser }) {
                 }
               }}
               style={{
-                color: "var(--dme-brand)",
-                textDecoration: "none",
+                color: "#007bff",
+                textDecoration: "underline",
                 background: "none",
                 border: "none",
                 cursor: "pointer",

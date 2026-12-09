@@ -104,10 +104,10 @@ export default function UploadProfileImage({ onUploadComplete }) {
         disabled={loading || !image}
         style={{
           padding: '10px 20px',
-          backgroundColor: loading ? '#ccc' : '#6366f1',
+          backgroundColor: loading ? '#ccc' : '#007bff',
           color: 'white',
           border: 'none',
-          borderRadius: '10px',
+          borderRadius: '5px',
           cursor: loading || !image ? 'not-allowed' : 'pointer'
         }}
       >

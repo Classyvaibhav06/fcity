@@ -1,8 +1,6 @@
 // frontend/src/index.js
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "./styles/fonts.css";
-import "./tailwind.css";
 import App from "./App.jsx";
 import AuthProvider from "./context/AuthContext";
 import { AlertProvider } from "./context/AlertContext";

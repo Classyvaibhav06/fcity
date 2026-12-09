@@ -14,19 +14,11 @@ import {
   LineElement,
   BarElement,
   ArcElement,
-  Filler,
   Title,
   Tooltip,
   Legend,
 } from 'chart.js';
-import { Doughnut, Line } from 'react-chartjs-2';
-
-// Bklit charts (shadcn registry)
-import { AreaChart } from '@/components/charts/area-chart';
-import { Area } from '@/components/charts/area';
-import { Grid } from '@/components/charts/grid';
-import { XAxis } from '@/components/charts/x-axis';
-import { ChartTooltip } from '@/components/charts/tooltip/chart-tooltip';
+import { Doughnut, Line, Bar } from 'react-chartjs-2';
 
 ChartJS.register(
   CategoryScale,
@@ -35,7 +27,6 @@ ChartJS.register(
   LineElement,
   BarElement,
   ArcElement,
-  Filler,
   Title,
   Tooltip,
   Legend
@@ -52,7 +43,7 @@ const centerTextPlugin = {
     const fontSize = Math.min(width, height) / 6;
 
     ctx.font = `bold ${fontSize}px sans-serif`;
-    ctx.fillStyle = '#6366f1';
+    ctx.fillStyle = '#660000';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -714,7 +705,7 @@ const studentChartData = {
   datasets: [
     {
       data: [joined, waiting],
-      backgroundColor: ['#6366f1', '#c7d2fe'],
+      backgroundColor: ['#660000', '#bd882f'],
       borderWidth: 0,
       hoverOffset: 12
     }
@@ -729,18 +720,16 @@ const studentChartData = {
       {
         label: 'Present',
         data: [3, 4, 2, 3, 5],
-        borderColor: '#6366f1',
-        backgroundColor: 'rgba(99, 102, 241, 0.12)',
-        fill: true,
-        tension: 0.35
+        borderColor: '#FF0000',
+        fill: false,
+        tension: 0.1
       },
       {
         label: 'Waiting',
         data: [2, 1, 3, 4, 2],
-        borderColor: '#8b5cf6',
-        backgroundColor: 'rgba(139, 92, 246, 0.1)',
-        fill: true,
-        tension: 0.35
+        borderColor: '#FFDB58',
+        fill: false,
+        tension: 0.1
       }
     ]
   };
@@ -750,22 +739,9 @@ const studentChartData = {
     datasets: [{
       label: 'Revenue (₹)',
       data: [12000, 18000, 15000, 22000, 17000, 25000, 30000],
-      backgroundColor: '#6366f1',
-      borderRadius: 8,
-      maxBarThickness: 42
+      backgroundColor: '#007bff'
     }]
   };
-
-  // Bklit area-chart version of paymentChartData (real dates, monthly revenue)
-  const paymentAreaData = paymentChartData.labels.map((label, i) => {
-    const monthDate = new Date();
-    monthDate.setMonth(monthDate.getMonth() - (paymentChartData.labels.length - 1 - i));
-    monthDate.setDate(1);
-    return {
-      date: monthDate,
-      revenue: paymentChartData.datasets[0].data[i],
-    };
-  });
 
   const chartOptions = {
     responsive: true,
@@ -936,22 +912,7 @@ const doughnutOptions = {
               <div className="card payment-card">
                 <h2>Payment Analysis</h2>
                 <div className="chart-container">
-                  <AreaChart
-                    data={paymentAreaData}
-                    xDataKey="date"
-                    aspectRatio="16 / 9"
-                    className="w-full"
-                  >
-                    <Grid horizontal />
-                    <XAxis numTicks={5} />
-                    <Area
-                      dataKey="revenue"
-                      stroke="var(--chart-1)"
-                      fill="var(--chart-1)"
-                      fillOpacity={0.45}
-                    />
-                    <ChartTooltip />
-                  </AreaChart>
+                  <Bar data={paymentChartData} options={chartOptions} />
                 </div>
                 <div className="payment-summary">
                   <div><strong>Total Sales:</strong> ₹{stats.totalRevenue || '0'}</div>
@@ -1524,11 +1485,11 @@ const doughnutOptions = {
               <div style={{ 
                 marginBottom: '20px', 
                 padding: '15px', 
-                border: '2px solid rgba(99, 102, 241, 0.35)', 
-                borderRadius: '12px',
-                backgroundColor: 'rgba(99, 102, 241, 0.04)'
+                border: '2px solid #007bff', 
+                borderRadius: '8px',
+                backgroundColor: '#f0f8ff'
               }}>
-                <h4 style={{ margin: '0 0 15px 0', color: '#6366f1' }}>Quiz Settings</h4>
+                <h4 style={{ margin: '0 0 15px 0', color: '#007bff' }}>Quiz Settings</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
                   <div>
                     <label style={{ fontWeight: 'bold', display: 'block', marginBottom: '5px' }}>
@@ -1592,7 +1553,7 @@ const doughnutOptions = {
               
               {!editingQuiz && (
                   <div style={{ marginTop: '20px' }}>
-                    <h4 style={{ color: '#6366f1', marginBottom: '15px' }}>Questions (50 Required)</h4>
+                    <h4 style={{ color: '#660000', marginBottom: '15px' }}>Questions (50 Required)</h4>
                     {Array.from({ length: quizFormData.questions?.length || 50 }, (_, i) => (
                 <div key={i} style={{ 
                   marginBottom: '20px', 
@@ -1601,7 +1562,7 @@ const doughnutOptions = {
                   borderRadius: '8px',
                   backgroundColor: '#f9f9f9'
                 }}>
-                  <h4 style={{ margin: '0 0 10px 0', color: '#6366f1', fontSize: '16px' }}>
+                  <h4 style={{ margin: '0 0 10px 0', color: '#660000', fontSize: '16px' }}>
                     Question {i + 1} / 50
                   </h4>
                   <label>Question Text:</label>

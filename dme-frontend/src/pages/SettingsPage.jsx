@@ -169,12 +169,19 @@ export default function SettingsPage() {
 
   return (
     <>
-      <header className="header">
-        <div className="logo">
-          <img src="/imgs/logo-DME2.png" alt="Logo" />
+      <header className="header page-header">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <div className="logo">
+            <img src="/imgs/logo-DME2.png" alt="Logo" />
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <h1 style={{ fontSize: 20, margin: 0 }}>{t('SETTINGS')}</h1>
+            {/* <div style={{ fontSize: 13, opacity: 0.9 }}>Manage your account and preferences</div> */}
+          </div>
         </div>
-        <DarkModeToggle />
-        <h2>{t('SETTINGS')}</h2>
+        <div style={{ position: 'absolute', right: 16, top: 14 }}>
+          <DarkModeToggle />
+        </div>
       </header>
 
       <main className="settings-container home-container">

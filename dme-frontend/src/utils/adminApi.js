@@ -45,7 +45,7 @@ AdminAPI.interceptors.response.use(
     // Handle 401 unauthorized
     if (error.response?.status === 401) {
       localStorage.removeItem("adminToken");
-      if (!["/admin-login", "/admin-register", "/admin-forgot-password"].includes(window.location.pathname)) {
+      if (!["/admin-login", "/admin-register"].includes(window.location.pathname)) {
         window.location.href = "/admin-login";
       }
     }

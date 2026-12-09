@@ -261,13 +261,29 @@ export default function EditBlogPage() {
                 <span style={{ fontWeight: 'bold', fontSize: '14px' }}>Sort:</span>
                 <button
                   onClick={() => setSortOrder('desc')}
-                  className={`sort-pill ${sortOrder === 'desc' ? 'active' : ''}`}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '20px',
+                    border: sortOrder === 'desc' ? '2px solid #007bff' : '1px solid #ccc',
+                    background: sortOrder === 'desc' ? '#eaf4ff' : '#fff',
+                    color: sortOrder === 'desc' ? '#007bff' : '#333',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                  }}
                 >
                   Newest
                 </button>
                 <button
                   onClick={() => setSortOrder('asc')}
-                  className={`sort-pill ${sortOrder === 'asc' ? 'active' : ''}`}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '20px',
+                    border: sortOrder === 'asc' ? '2px solid #007bff' : '1px solid #ccc',
+                    background: sortOrder === 'asc' ? '#eaf4ff' : '#fff',
+                    color: sortOrder === 'asc' ? '#007bff' : '#333',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                  }}
                 >
                   Oldest
                 </button>
@@ -320,7 +336,7 @@ export default function EditBlogPage() {
           alert(t('failedToDownloadPdf'));
         }
       }}
-      style={{ background: 'none', border: 'none', color: 'var(--dme-brand, #6366f1)', textDecoration: 'none', fontWeight: 700, cursor: 'pointer' }}
+      style={{ background: 'none', border: 'none', color: '#007bff', textDecoration: 'underline', cursor: 'pointer' }}
     >
       {t('pdfFile')}
     </button>

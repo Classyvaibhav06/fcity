@@ -2,14 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
-import '../styles/global.css';
 
 export default function AdminRegisterPage() {
   const navigate = useNavigate();
   const { admin, adminRegister, sendAdminOtp } = useAdminAuth();
 
   const [step, setStep] = useState(1);
-  const [otpMethod, setOtpMethod] = useState('sms'); // 'sms' or 'email'
+  const [otpMethod, setOtpMethod] = useState('sms'); // 'sms' or 'email' - single method selection
   const [formData, setFormData] = useState({
     fullName: '',
     username: '',
@@ -24,9 +23,7 @@ export default function AdminRegisterPage() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState('');
-  const [darkMode, setDarkMode] = useState(
-    document.body.classList.contains('dark')
-  );
+  const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     if (admin) {
@@ -35,7 +32,11 @@ export default function AdminRegisterPage() {
   }, [admin, navigate]);
 
   useEffect(() => {
-    document.body.classList.toggle('dark', darkMode);
+    if (darkMode) {
+      document.body.classList.add('dark');
+    } else {
+      document.body.classList.remove('dark');
+    }
   }, [darkMode]);
 
   const handleChange = (e) => {
@@ -52,22 +53,23 @@ export default function AdminRegisterPage() {
     if (!validateForm()) return;
     setIsLoading(true);
     setMessage('');
-
+    
     const payload = {
       fullName: formData.fullName,
       username: formData.username,
       method: otpMethod
     };
-
+    
     if (otpMethod === 'sms') {
       payload.phone = formData.phone;
     } else {
       payload.email = formData.email;
     }
-
+    
     const result = await sendAdminOtp(payload);
     if (result.success) {
       if (otpMethod === 'sms') {
+        // Preserve existing OTP input but update sessionId
         setOtpData(prev => ({ ...prev, sessionId: result.data.sessionId }));
         setMessage('SMS OTP resent successfully! Please check your phone.');
       } else {
@@ -84,7 +86,8 @@ export default function AdminRegisterPage() {
       setMessage('Full name, username, and password are required');
       return false;
     }
-
+    
+    // Validate based on selected method
     if (otpMethod === 'sms' && !formData.phone) {
       setMessage('Phone number is required for SMS OTP');
       return false;
@@ -93,7 +96,7 @@ export default function AdminRegisterPage() {
       setMessage('Email is required for Email OTP');
       return false;
     }
-
+    
     if (formData.password !== formData.confirmPassword) {
       setMessage('Passwords do not match');
       return false;
@@ -106,7 +109,7 @@ export default function AdminRegisterPage() {
       setMessage('Username must be at least 3 characters long');
       return false;
     }
-
+    
     if (formData.phone) {
       const phoneRegex = /^[6-9]\d{9}$/;
       if (!phoneRegex.test(formData.phone)) {
@@ -114,7 +117,7 @@ export default function AdminRegisterPage() {
         return false;
       }
     }
-
+    
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
       setMessage('Please enter a valid email address');
       return false;
@@ -128,19 +131,19 @@ export default function AdminRegisterPage() {
 
     setIsLoading(true);
     setMessage('');
-
+    
     const payload = {
       fullName: formData.fullName,
       username: formData.username,
       method: otpMethod
     };
-
+    
     if (otpMethod === 'sms') {
       payload.phone = formData.phone;
     } else {
       payload.email = formData.email;
     }
-
+    
     const result = await sendAdminOtp(payload);
     if (result.success) {
       if (otpMethod === 'sms') {
@@ -162,15 +165,16 @@ export default function AdminRegisterPage() {
       setMessage(`Please enter the ${otpMethod.toUpperCase()} OTP`);
       return;
     }
-
+    
+    // Validate sessionId for SMS method
     if (otpMethod === 'sms' && !otpData.sessionId) {
       setMessage('Session ID missing. Please request a new OTP.');
       return;
     }
-
+    
     setIsLoading(true);
     setMessage('');
-
+    
     const payload = {
       fullName: formData.fullName,
       username: formData.username,
@@ -178,16 +182,16 @@ export default function AdminRegisterPage() {
       method: otpMethod,
       otp: otpData.otp
     };
-
+    
     if (otpMethod === 'sms') {
       payload.phone = formData.phone;
       payload.sessionId = otpData.sessionId;
     } else {
       payload.email = formData.email;
     }
-
+    
     console.log('[AdminRegister] Verifying OTP with payload:', { ...payload, otp: '***', password: '***' });
-
+    
     const result = await adminRegister(payload);
     if (result.success) {
       setMessage('Admin registration successful! Redirecting to dashboard...');
@@ -200,6 +204,10 @@ export default function AdminRegisterPage() {
     setIsLoading(false);
   };
 
+  const toggleDarkMode = () => {
+    setDarkMode(!darkMode);
+  };
+
   const goBack = () => {
     if (step === 2) {
       setStep(1);
@@ -210,68 +218,55 @@ export default function AdminRegisterPage() {
   };
 
   return (
-    <div className="admin-register-page auth-container">
-      <button className="back-btn" onClick={goBack}>
-        ← Back
-      </button>
-      <button
-        className="dark-toggle"
-        type="button"
-        aria-label="Toggle dark mode"
-        onClick={() => setDarkMode(!darkMode)}
-      >
-        {darkMode ? '☀️' : '🌙'}
-      </button>
+    <div className={`admin-register-container ${darkMode ? 'dark' : ''}`}>
+      {/* Top Buttons */}
+      <button className="back-btn" onClick={goBack}>← Back</button>
+      <button className="dark-toggle" onClick={toggleDarkMode}>{darkMode ? '☀️' : '🌙'}</button>
 
-      <div className="auth-box admin-auth-box">
-        <div className="logo-auth">
-          <img src="/imgs/logo-DME2.png" alt="Daily Mind Education" />
+      {/* Register box */}
+      <div className="register-box">
+        <div className="logo0">
+          <img src="/imgs/logo-DME2.png" alt="Logo0" />
         </div>
-
-        <span className="admin-pill">Admin setup</span>
-        <h2>Create admin account</h2>
-        <p className="auth-subtitle">
-          {step === 1
-            ? 'Register a new administrator for Daily Mind Education'
-            : `Verify your ${otpMethod === 'sms' ? 'phone number' : 'email address'}`}
+        <h1>Daily Mind Education</h1>
+        <h2>Admin Registration</h2>
+        <p>
+          {step === 1 ? 'Create your admin account' : 
+           `Verify your ${otpMethod === 'sms' ? 'phone number' : 'email address'}`}
         </p>
 
         {step === 1 ? (
           <form onSubmit={handleSendOtp}>
-            <div className="input-group">
-              <label htmlFor="admin-fullname">Full Name</label>
+            <div className="form-group">
               <input
-                id="admin-fullname"
                 type="text"
                 name="fullName"
-                placeholder="Enter your full name"
+                placeholder="Full Name"
                 value={formData.fullName}
                 onChange={handleChange}
                 required
                 disabled={isLoading}
-                autoComplete="name"
+                aria-label="Full Name"
               />
             </div>
-
-            <div className="input-group">
-              <label htmlFor="admin-username">Username</label>
+            <div className="form-group">
               <input
-                id="admin-username"
                 type="text"
                 name="username"
-                placeholder="Choose a username"
+                placeholder="Username"
                 value={formData.username}
                 onChange={handleChange}
                 required
                 disabled={isLoading}
-                autoComplete="username"
+                aria-label="Username"
               />
             </div>
-
-            <div className="input-group">
-              <span className="field-label">Choose OTP Method *</span>
-              <div className="radio-group">
-                <label className={`radio-pill ${otpMethod === 'sms' ? 'selected' : ''}`}>
+            <div className="form-group">
+              <label style={{ color: '#ccc', fontSize: '14px', marginBottom: '8px', display: 'block', textAlign: 'left' }}>
+                Choose OTP Method *
+              </label>
+              <div style={{ display: 'flex', gap: '15px', marginBottom: '10px' }}>
+                <label style={{ display: 'flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
                   <input
                     type="radio"
                     name="otpMethod"
@@ -282,7 +277,7 @@ export default function AdminRegisterPage() {
                   />
                   <span>SMS</span>
                 </label>
-                <label className={`radio-pill ${otpMethod === 'email' ? 'selected' : ''}`}>
+                <label style={{ display: 'flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
                   <input
                     type="radio"
                     name="otpMethod"
@@ -295,88 +290,71 @@ export default function AdminRegisterPage() {
                 </label>
               </div>
             </div>
-
             {otpMethod === 'sms' && (
-              <div className="input-group">
-                <label htmlFor="admin-phone">Phone Number</label>
+              <div className="form-group">
                 <input
-                  id="admin-phone"
                   type="tel"
                   name="phone"
-                  placeholder="10-digit phone number"
+                  placeholder="Phone Number (10 digits) *"
                   value={formData.phone}
                   onChange={handleChange}
                   required
                   disabled={isLoading}
-                  autoComplete="tel"
+                  aria-label="Phone Number"
                   maxLength="10"
                 />
               </div>
             )}
-
             {otpMethod === 'email' && (
-              <div className="input-group">
-                <label htmlFor="admin-email">Email Address</label>
+              <div className="form-group">
                 <input
-                  id="admin-email"
                   type="email"
                   name="email"
-                  placeholder="you@example.com"
+                  placeholder="Email Address *"
                   value={formData.email}
                   onChange={handleChange}
                   required
                   disabled={isLoading}
-                  autoComplete="email"
+                  aria-label="Email Address"
                 />
               </div>
             )}
-
-            <div className="input-group">
-              <label htmlFor="admin-reg-password">Password</label>
+            <div className="form-group">
               <input
-                id="admin-reg-password"
                 type="password"
                 name="password"
-                placeholder="Minimum 6 characters"
+                placeholder="Password (min 6 characters)"
                 value={formData.password}
                 onChange={handleChange}
                 required
                 disabled={isLoading}
-                autoComplete="new-password"
+                aria-label="Password"
                 minLength="6"
               />
             </div>
-
-            <div className="input-group">
-              <label htmlFor="admin-reg-confirm">Confirm Password</label>
+            <div className="form-group">
               <input
-                id="admin-reg-confirm"
                 type="password"
                 name="confirmPassword"
-                placeholder="Re-enter your password"
+                placeholder="Confirm Password"
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 required
                 disabled={isLoading}
-                autoComplete="new-password"
+                aria-label="Confirm Password"
               />
             </div>
-
-            <button type="submit" className="auth-button" disabled={isLoading}>
-              {isLoading ? 'Sending OTP…' : 'Send OTP'}
+            <button type="submit" className="auth-btn" disabled={isLoading}>
+              {isLoading ? '⌛️Sending OTP...' : 'Send OTP'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp}>
-            <div className="otp-note">
-              We&apos;ve sent a verification code to{' '}
-              <strong>{otpMethod === 'sms' ? formData.phone : formData.email}</strong>
+            <div className="otp-info">
+              <p>We've sent a verification code to <strong>{otpMethod === 'sms' ? formData.phone : formData.email}</strong></p>
             </div>
-
-            <div className="input-group">
-              <label htmlFor="admin-otp">Verification Code</label>
+            <div className="form-group">
               <input
-                id="admin-otp"
                 type="text"
                 name="otp"
                 placeholder={`Enter 6-digit ${otpMethod.toUpperCase()} OTP`}
@@ -384,55 +362,336 @@ export default function AdminRegisterPage() {
                 onChange={handleOtpChange}
                 required
                 disabled={isLoading}
-                inputMode="numeric"
+                aria-label={`${otpMethod.toUpperCase()} OTP Code`}
                 maxLength="6"
                 pattern="[0-9]{6}"
-                autoComplete="one-time-code"
               />
             </div>
-
-            <button type="submit" className="auth-button" disabled={isLoading}>
-              {isLoading ? 'Verifying…' : 'Verify & Register'}
+            <button type="submit" className="auth-btn" disabled={isLoading}>
+              {isLoading ? '⌛️Verifying...' : 'Verify & Register'}
             </button>
-
-            <div className="auth-secondary-actions">
-              <button type="button" className="link-btn" onClick={handleResendOtp} disabled={isLoading}>
-                Resend OTP
-              </button>
-              <span className="link-dot">•</span>
-              <button type="button" className="link-btn" onClick={() => setStep(1)} disabled={isLoading}>
-                Edit details
-              </button>
-            </div>
+            <button
+              type="button"
+              className="resend-btn"
+              onClick={handleResendOtp}
+              disabled={isLoading}
+            >
+              Resend OTP
+            </button>
+            <button
+              type="button"
+              className="resend-btn"
+              onClick={() => setStep(1)}
+              disabled={isLoading}
+            >
+              ← Back
+            </button>
           </form>
         )}
 
-        {message && (
-          <div
-            className={`form-message ${message.toLowerCase().includes('success') ? 'success' : 'error'}`}
-            role="alert"
-            aria-live="polite"
-          >
-            {message}
-          </div>
-        )}
-
-        <div className="auth-footer admin-links">
+        <div className="register-footer">
+          <p>Already have an admin account?</p>
           <button
             type="button"
-            className="link-btn"
+            className="login-link"
             onClick={() => navigate('/admin-login')}
           >
-            Already have an account? Sign in
+            Login as Admin
           </button>
+        </div>
+
+        <div
+          id="message"
+          className={`message ${message.includes('successful') ? 'success' : 'error'}`}
+          aria-live="polite"
+          role="alert"
+        >
+          {message}
         </div>
       </div>
 
+      {/* Spinner */}
       {isLoading && (
         <div className="spinner-overlay" aria-hidden="true">
           <div className="spinner" role="progressbar" aria-label="Loading"></div>
         </div>
       )}
+
+      {/* Footer */}
+      <footer>
+        <button onClick={() => navigate('/policy')}>Policy</button>
+        <button onClick={() => navigate('/help')}>Help</button>
+      </footer>
+
+      {/* Styles matching your login page */}
+      <style>{`
+        * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box;
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body, .admin-register-container {
+          background: linear-gradient(to bottom, #3b060e, #200307, #000000);
+          color: white;
+          min-height: 100vh;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 20px;
+          transition: background 0.4s ease, color 0.4s ease;
+        }
+
+        .dark {
+          background: #121212;
+          color: #eee;
+        }
+
+        .back-btn, .dark-toggle {
+          position: fixed;
+          top: 20px;
+          background: rgba(255, 255, 255, 0.1);
+          color: white;
+          padding: 8px 15px;
+          border: none;
+          border-radius: 20px;
+          font-size: 14px;
+          cursor: pointer;
+          z-index: 1000;
+        }
+
+        .back-btn { left: 20px; }
+        .dark-toggle { right: 20px; }
+
+        .register-box {
+          max-width: 500px;
+          width: 100%;
+          background-color: rgba(255, 255, 255, 0.05);
+          padding: 30px;
+          border-radius: 20px;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+          margin-top: 50px;
+          text-align: center;
+        }
+
+        .dark .register-box {
+          background-color: #1e1e1e;
+        }
+
+        .logo0 {
+          margin-bottom: 1px;
+          animation: pulse 3s infinite ease-in-out;
+        }
+
+        .logo0 img {
+          width: 125px;
+          height: auto;
+        }
+
+        @keyframes pulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.05); opacity: 0.9; }
+        }
+
+        h1 {
+          font-size: 36px;
+          margin-bottom: 5px;
+        }
+
+        h2 {
+          font-size: 22px;
+          margin-bottom: 10px;
+        }
+
+        p {
+          color: #ccc;
+          margin-bottom: 20px;
+        }
+
+        .otp-info {
+          background: rgba(255, 255, 255, 0.1);
+          padding: 15px;
+          border-radius: 10px;
+          margin-bottom: 20px;
+        }
+
+        .otp-info p {
+          margin: 0;
+          color: #fff;
+        }
+
+        .form-group {
+          margin-bottom: 15px;
+        }
+
+        input {
+          width: 100%;
+          padding: 12px;
+          border: none;
+          border-radius: 10px;
+          font-size: 16px;
+          background: #f4f4f4;
+          color: #000;
+          transition: background 0.3s, color 0.3s;
+        }
+
+        .dark input {
+          background: #2b2b2b;
+          color: #eee;
+          border: 1px solid #555;
+        }
+
+        .auth-btn {
+          width: 100%;
+          background: green;
+          color: white;
+          padding: 12px;
+          font-size: 18px;
+          border: none;
+          border-radius: 30px;
+          cursor: pointer;
+          margin-top: 10px;
+          transition: background 0.3s ease;
+        }
+
+        .auth-btn:hover:enabled {
+          background: #008000;
+        }
+
+        .auth-btn:disabled {
+          background: #666;
+          cursor: not-allowed;
+        }
+
+        .resend-btn {
+          width: 100%;
+          background: transparent;
+          color: white;
+          padding: 10px;
+          font-size: 14px;
+          border: 1px solid #888;
+          border-radius: 20px;
+          cursor: pointer;
+          margin-top: 10px;
+          transition: background 0.3s ease;
+        }
+
+        .resend-btn:hover:enabled {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .resend-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .register-footer {
+          margin-top: 20px;
+        }
+
+        .register-footer p {
+          color: #ccc;
+          margin-bottom: 10px;
+        }
+
+        .login-link {
+          background: transparent;
+          border: 1px solid #888;
+          color: white;
+          padding: 8px 16px;
+          border-radius: 20px;
+          font-size: 14px;
+          cursor: pointer;
+          transition: 0.3s;
+        }
+
+        .login-link:hover {
+          background-color: #444;
+        }
+
+        .message {
+          margin-top: 15px;
+          min-height: 20px;
+          font-weight: 600;
+          user-select: none;
+        }
+        .error {
+          color: #f44336;
+        }
+        .success {
+          color: #4caf50;
+        }
+
+        .spinner-overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          height: 100%;
+          width: 100%;
+          background: rgba(0, 0, 0, 0.85);
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          z-index: 9999;
+        }
+
+        .spinner {
+          border: 8px solid #f3f3f3;
+          border-top: 8px solid #00ff00;
+          border-radius: 50%;
+          width: 60px;
+          height: 60px;
+          animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+
+        footer {
+          margin-top: 40px;
+          text-align: center;
+        }
+
+        footer button {
+          background: transparent;
+          border: 1px solid #888;
+          color: white;
+          padding: 8px 16px;
+          margin: 5px 10px;
+          border-radius: 20px;
+          font-size: 14px;
+          cursor: pointer;
+          transition: 0.3s;
+        }
+
+        footer button:hover {
+          background-color: #444;
+        }
+
+        @media (max-width: 500px) {
+          .register-box {
+            padding: 20px;
+          }
+          h1 {
+            font-size: 28px;
+          }
+          h2 {
+            font-size: 18px;
+          }
+          .dark-toggle, .back-btn {
+            font-size: 12px;
+            padding: 6px 12px;
+          }
+          input {
+            font-size: 15px;
+            padding: 10px;
+          }
+        }
+      `}</style>
     </div>
   );
 }
+

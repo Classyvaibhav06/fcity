@@ -71,7 +71,7 @@ export default function PaymentPage() {
     `;
     spinner.innerHTML = `
       <div style="background:white; padding:25px; border-radius:10px; text-align:center;">
-        <div style="border:4px solid #ddd; border-top:4px solid #6366f1;
+        <div style="border:4px solid #ddd; border-top:4px solid #660000;
         border-radius:50%; width:40px; height:40px; margin:auto;
         animation:spin 1s linear infinite;"></div>
         <p style="margin-top:10px;">Processing...</p>
@@ -155,7 +155,7 @@ export default function PaymentPage() {
           contact: user?.phone || "",
         },
         theme: {
-          color: "#6366f1",
+          color: "#660000",
         },
         modal: {
           ondismiss: function() {
@@ -218,14 +218,14 @@ export default function PaymentPage() {
           background: "#fff", borderRadius: "12px", padding: "30px",
           boxShadow: "0 4px 6px rgba(0,0,0,0.1)", marginBottom: "20px"
         }}>
-          <h2 style={{ marginBottom: "10px", color: "#6366f1" }}>🎯 Daily Quiz Entry</h2>
+          <h2 style={{ marginBottom: "10px", color: "#660000" }}>🎯 Daily Quiz Entry</h2>
           <p style={{ color: "#666", marginBottom: "20px" }}>
             Participate in today's live quiz at 8:00 PM - 8:30 PM IST
           </p>
 
           <div style={{
             textAlign: "center", marginBottom: "30px", padding: "20px",
-            background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
+            background: "linear-gradient(135deg, #660000, #990000)",
             borderRadius: "12px", color: "white"
           }}>
             <span style={{ fontSize: "24px" }}>₹</span>
@@ -250,7 +250,7 @@ export default function PaymentPage() {
             disabled={loading || (requiresConsent && !hasParentalConsent)}
             style={{
               width: "100%", padding: "15px",
-              background: loading ? "#aaa" : "#6366f1",
+              background: loading ? "#aaa" : "#660000",
               color: "white", border: "none", borderRadius: "8px",
               fontSize: "18px", fontWeight: "bold", cursor: "pointer"
             }}
@@ -266,7 +266,7 @@ export default function PaymentPage() {
         <div style={{
           background: "#f8f9fa", padding: "20px", borderRadius: "12px"
         }}>
-          <h3 style={{ marginBottom: "15px", color: "#6366f1" }}>Payment Information</h3>
+          <h3 style={{ marginBottom: "15px", color: "#660000" }}>Payment Information</h3>
           <ul style={{ paddingLeft: "20px", lineHeight: "1.8" }}>
             <li>One-time payment per quiz</li>
             <li>Valid for today's quiz only</li>

@@ -2,29 +2,29 @@
    ROOT VARIABLES
 ====================================================== */
 :root {
-  --primary: #6366f1;
-  --primary-dark: #4f46e5;
-  --accent: #8b5cf6;
+  --primary: #7b0000;
+  --primary-dark: #3b0000;
+  --accent: #d4af37;
 
-  --bg-main: #f9fafb;
+  --bg-main: #f4f6fb;
   --bg-card: #ffffff;
-  --bg-dark: #0f172a;
+  --bg-dark: #111;
 
-  --text-dark: #111827;
+  --text-dark: #1f2937;
   --text-muted: #6b7280;
   --text-light: #e5e7eb;
 
-  --danger: #ef4444;
-  --success: #10b981;
-  --info: #3b82f6;
+  --danger: #dc3545;
+  --success: #28a745;
+  --info: #0d6efd;
   --warning: #f59e0b;
 
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
 
-  --shadow-sm: 0 6px 18px -12px rgba(15, 23, 42, 0.35);
-  --shadow-md: 0 24px 60px -28px rgba(15, 23, 42, 0.32);
+  --shadow-sm: 0 4px 12px rgba(0,0,0,0.05);
+  --shadow-md: 0 10px 30px rgba(0,0,0,0.08);
 }
 
 /* ======================================================
@@ -41,7 +41,7 @@ html, body {
 }
 
 body {
-  font-family: "Plus Jakarta Sans", "Poppins", system-ui, sans-serif;
+  font-family: "Poppins", system-ui, sans-serif;
   background: var(--bg-main);
   color: var(--text-dark);
 }
@@ -60,7 +60,7 @@ body {
 ====================================================== */
 .sidebar {
   width: 270px;
-  background: linear-gradient(180deg, #0f172a, #1e293b);
+  background: linear-gradient(180deg, #2a0000, #0f0000);
   color: var(--text-light);
   padding: 28px 20px;
   position: fixed; /* Always fixed */
@@ -111,11 +111,6 @@ body {
 #menuList button:hover {
   background: rgba(255,255,255,0.12);
   color: #fff;
-}
-
-#menuList li.active button {
-  background: linear-gradient(135deg, #6366f1, #818cf8);
-  box-shadow: 0 12px 26px -14px rgba(99, 102, 241, 0.7);
 }
 
 .logout {
@@ -197,8 +192,8 @@ body {
 }
 
 .add-btn2 {
-  background: linear-gradient(135deg, #6d28d9, #8b5cf6);
-  color: #fff;
+  background: var(--accent);
+  color: #000;
 }
 
 .add-btn3 {
@@ -244,15 +239,14 @@ table {
 }
 
 thead {
-  background: #f8fafc;
+  background: #111;
 }
 
 thead th {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
 }
 
 th, td {
@@ -425,11 +419,11 @@ tbody tr:hover {
 }
 
 .student-legend .joined {
-  background: #6366f1;
+  background: #660000;
 }
 
 .student-legend .waiting {
-  background: #c7d2fe;
+  background: #bd882f;
 }
 
 

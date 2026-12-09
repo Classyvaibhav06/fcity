@@ -28,7 +28,6 @@ import AdminProtectedRoute from "./components/AdminProtectedRoute";
 import BottomNavBar from "./components/BottomNavBar";
 import ProfileDrawer from "./components/ProfileDrawer";
 import AdminAuthProvider from "./context/AdminAuthContext";
-import "./styles/redesign.css";
 
 // import NotificationListener from "./components/NotificationListener";
 
@@ -46,12 +45,6 @@ function AppContent() {
   // Hide bottom nav on these routes
   const hideBottomNavRoutes = ["/login", "/register", "/forgot-password"];
   const shouldHideBottomNav = hideBottomNavRoutes.includes(location.pathname);
-
-  // Pages that already render their own BottomNavBar — avoid rendering it twice
-  const pagesWithOwnNav = ["/", "/home", "/payment", "/payment-history", "/quiz-analytics", "/settings"];
-  const hasOwnNav =
-    pagesWithOwnNav.includes(location.pathname) ||
-    location.pathname.startsWith("/user/");
 
   return (
     <>
@@ -102,7 +95,7 @@ function AppContent() {
       </Routes>
 
       {/* bottom nav hidden on login, register, forgot-password, and admin routes */}
-      {!isAdminRoute && !shouldHideBottomNav && !hasOwnNav && (
+      {!isAdminRoute && !shouldHideBottomNav && (
         <BottomNavBar onProfileClick={handleOpenDrawer} />
       )}
 

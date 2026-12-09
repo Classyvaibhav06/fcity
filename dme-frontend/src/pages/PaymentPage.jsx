@@ -80,7 +80,7 @@ export default function PaymentPage() {
     `;
     spinner.innerHTML = `
       <div style="background:white; padding:25px; border-radius:10px; text-align:center;">
-        <div style="border:4px solid #ddd; border-top:4px solid #6366f1;
+        <div style="border:4px solid #ddd; border-top:4px solid #660000;
         border-radius:50%; width:40px; height:40px; margin:auto;
         animation:spin 1s linear infinite;"></div>
         <p style="margin-top:10px;">Processing...</p>
@@ -164,7 +164,7 @@ export default function PaymentPage() {
           contact: user?.phone || "",
         },
         theme: {
-          color: "#6366f1",
+          color: "#660000",
         },
         modal: {
           ondismiss: function() {
@@ -207,6 +207,7 @@ export default function PaymentPage() {
     );
   }
 
+  const isMinor = user?.age && user.age < 18;
   const requiresConsent = user?.age && user.age >= 13 && user.age < 18;
 
   return (
@@ -219,64 +220,78 @@ export default function PaymentPage() {
         <h2>PAYMENT</h2>
       </header>
 
-      <main className="pay-page">
-        <section className="pay-card">
-          <span className="pay-eyebrow">🎯 Daily Quiz Entry</span>
-          <h1>Unlock today's quiz</h1>
-          <p className="pay-sub">Live at 8:00 PM – 8:30 PM IST</p>
 
-          <div className="pay-price">
-            <span className="pay-currency">₹</span>
-            <span className="pay-amount">5</span>
-            <span className="pay-unit">per quiz</span>
+      <div className="payment-container" style={{ padding: "20px", maxWidth: "600px", margin: "0 auto" }}>
+        <div className="payment-card" style={{
+          background: "#fff", borderRadius: "12px", padding: "30px",
+          boxShadow: "0 4px 6px rgba(0,0,0,0.1)", marginBottom: "20px"
+        }}>
+          <h2 style={{ marginBottom: "10px", color: "#660000" }}>🎯 Daily Quiz Entry</h2>
+          <p style={{ color: "#666", marginBottom: "20px" }}>
+            Participate in today's live quiz at 8:00 PM - 8:30 PM IST
+          </p>
+
+          <div style={{
+            textAlign: "center", marginBottom: "30px", padding: "20px",
+            background: "linear-gradient(135deg, #660000, #990000)",
+            borderRadius: "12px", color: "white"
+          }}>
+            <span style={{ fontSize: "24px" }}>₹</span>
+            <span style={{ fontSize: "48px", fontWeight: "bold", margin: "0 5px" }}>5</span>
+            <span style={{ fontSize: "16px", opacity: "0.9" }}>per quiz</span>
           </div>
 
           {requiresConsent && !hasParentalConsent && (
-            <label className="pay-consent">
-              <input
-                type="checkbox"
-                checked={hasParentalConsent}
-                onChange={() => setHasParentalConsent(!hasParentalConsent)}
-              />
-              <span>I confirm I have parental consent</span>
-            </label>
+            <div style={{ marginBottom: '12px' }}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={hasParentalConsent}
+                  onChange={() => setHasParentalConsent(!hasParentalConsent)}
+                /> I confirm I have parental consent
+              </label>
+            </div>
           )}
-
           <button
-            className="pay-btn"
             onClick={handlePayment}
             disabled={loading || (requiresConsent && !hasParentalConsent)}
+            style={{
+              width: "100%", padding: "15px",
+              background: loading ? "#aaa" : "#660000",
+              color: "white", border: "none", borderRadius: "8px",
+              fontSize: "18px", fontWeight: "bold", cursor: "pointer"
+            }}
           >
-            {loading ? "Processing…" : "Pay ₹5 & Join Quiz"}
+            {loading ? "⌛️Processing..." : "Pay ₹5 & Join Quiz"}
           </button>
 
-          <p className="pay-secure">🔒 Secure payments powered by Razorpay</p>
-        </section>
+          <p style={{ textAlign: "center", marginTop: "10px", color: "#666", fontSize: "14px" }}>
+            Secure payments powered by Razorpay
+          </p>
+        </div>
 
-        <section className="pay-info">
-          <h3>What's included</h3>
-          <ul>
+        <div style={{
+          background: "#f8f9fa", padding: "20px", borderRadius: "12px"
+        }}>
+          <h3 style={{ marginBottom: "15px", color: "#660000" }}>Payment Information</h3>
+          <ul style={{ paddingLeft: "20px", lineHeight: "1.8" }}>
             <li>One-time payment per quiz</li>
             <li>Valid for today's quiz only</li>
             <li>Refund if quiz is cancelled</li>
-            <li>Secure &amp; encrypted payment</li>
+            <li>Secure & encrypted payment</li>
           </ul>
-        </section>
+        </div>
+      </div>
 
-        <aside className="pay-legal">
-          <p>
-            <strong>
-              Participation in paid contests is strictly prohibited for residents of
-              Andhra Pradesh, Assam, Odisha, Telangana, Tamil Nadu, Nagaland, and Sikkim.
-            </strong>
-          </p>
-          <p>
-            You must be 18+ to pay the entry fee. If you are between 13 and 17 years old,
-            you confirm that you have verifiable parental consent. Transaction subject to
-            Indian regulations and terms.
-          </p>
-        </aside>
-      </main>
+            {/* Legal notices */}
+      <div style={{ marginBottom: '16px', padding: '12px', backgroundColor: '#fff6f6', border: '1px solid #f5c6cb', borderRadius: '8px' }}>
+        <p style={{ fontWeight: 'bold', color: '#a94442' }}>
+          Participation in paid contests is strictly prohibited for residents of Andhra Pradesh, Assam, Odisha, Telangana, Tamil Nadu, Nagaland, and Sikkim.
+        </p>
+        <p style={{ fontSize: '14px' }}>
+          You must be 18+ to pay the entry fee. If you are between 13 and 17 years old, you confirm that you have verifiable parental consent. Transaction subject to Indian regulations and terms.
+        </p>
+      </div>
 
       <ProfileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <BottomNavBar onProfileClick={() => setDrawerOpen(true)} />

@@ -923,8 +923,8 @@ function PostCard({ post, onLike, currentUser }) {
               }
             }}
             style={{
-              color: "var(--dme-brand, #6366f1)",
-              textDecoration: "none",
+              color: "#007bff",
+              textDecoration: "underline",
               background: "none",
               border: "none",
               cursor: "pointer",
