@@ -27,6 +27,13 @@ export default function WinnersPage() {
   const [autoRefreshTimer, setAutoRefreshTimer] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowDimensions, setWindowDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+  const [confettiSource, setConfettiSource] = useState({
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 3,
+    w: 12,
+    h: 12,
+  });
+  const trophyRef = useRef(null);
 
   const autoRefreshRef = useRef(null);
 
@@ -40,12 +47,25 @@ export default function WinnersPage() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Trigger confetti on page load
+  // Trigger confetti on page load, bursting from behind the trophy
   useEffect(() => {
     setShowConfetti(true);
-    // Extended duration so confetti slowly falls after burst before disappearing
-    const timer = setTimeout(() => setShowConfetti(false), 6000);
-    return () => clearTimeout(timer);
+    const frame = requestAnimationFrame(() => {
+      const rect = trophyRef.current?.getBoundingClientRect();
+      if (rect) {
+        setConfettiSource({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          w: 12,
+          h: 12,
+        });
+      }
+    });
+    const timer = setTimeout(() => setShowConfetti(false), 4500);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -133,36 +153,24 @@ export default function WinnersPage() {
 
   return (
     <>
-      {/* Left bottom corner - explosive burst */}
+      {/* Single refined confetti burst from behind the trophy */}
       {showConfetti && (
-        <Confetti
-          width={windowDimensions.width}
-          height={windowDimensions.height}
-          numberOfPieces={300}
-          initialVelocityX={{ min: 30, max: 100 }}
-          initialVelocityY={{ min: -100, max: -50 }}
-          gravity={1.2}
-          friction={0.92}
-          confettiSource={{ x: 20, y: windowDimensions.height - 20, w: 40, h: 40 }}
-          style={{ position: 'fixed', zIndex: 9999 }}
-          recycle={false}
-        />
-      )}
-
-      {/* Right bottom corner - explosive burst */}
-      {showConfetti && (
-        <Confetti
-          width={windowDimensions.width}
-          height={windowDimensions.height}
-          numberOfPieces={300}
-          initialVelocityX={{ min: -100, max: -30 }}
-          initialVelocityY={{ min: -100, max: -50 }}
-          gravity={1.2}
-          friction={0.92}
-          confettiSource={{ x: windowDimensions.width - 20, y: windowDimensions.height - 20, w: 40, h: 40 }}
-          style={{ position: 'fixed', zIndex: 9999 }}
-          recycle={false}
-        />
+        <div className="premium-confetti" aria-hidden="true">
+          <Confetti
+            width={windowDimensions.width}
+            height={windowDimensions.height}
+            numberOfPieces={55}
+            recycle={false}
+            gravity={0.38}
+            friction={0.94}
+            wind={0.005}
+            initialVelocityX={{ min: -5, max: 5 }}
+            initialVelocityY={{ min: -10, max: -5 }}
+            colors={['#FFD166', '#F6BD60', '#E63946', '#FFFFFF', '#D4AF37']}
+            confettiSource={confettiSource}
+            style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none' }}
+          />
+        </div>
       )}
 
       <header className="header">
@@ -183,63 +191,56 @@ export default function WinnersPage() {
           <p>Top 20 Winners - {formatDate(quizDate)}</p>
           </div> */}
 
-<div
-  className="confetti-area-center"
-  style={{
-    position: 'relative',
-    width: '100%',
-    height: '13vh',                // height relative to viewport
-    maxHeight: '500px',            // limit on very large screens
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: '4vh 0'
-  }}
->
-  {/* Confetti GIF behind */}
-  <img
-    className="trophy-confetti-center"
-    alt="extra"
-    src="/imgs/confetti.gif"
-    style={{
-      position: 'absolute',
-      top: '50%',
-      left: '50%',
-      transform: 'translate(-50%, -50%)',
-      width: '80%',                 // responsive width
-      maxWidth: '600px',            // don't get too huge
-      height: 'auto',
-      zIndex: 1,
-      opacity: 0.8
-    }}
-  />
+<div className="confetti-area-center trophy-stage" ref={trophyRef}>
+  <div className="trophy-halo" />
+  <div className="trophy-rays" />
 
-  {/* Trophy GIF on top */}
-  <img
-    className="trophy-confetti-center"
-    alt="quiz"
-    src="/imgs/trophy2.gif"
-    style={{
-      position: 'relative',
-      width: '25%',                 // responsive width
-      maxWidth: '300px',            // limit size
-      height: 'auto',
-      zIndex: 2
-    }}
-  />
+  <motion.div
+    className="premium-trophy-enter"
+    initial={{ opacity: 0, scale: 0.55, y: 24, rotate: -14 }}
+    animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
+    transition={{ type: 'spring', stiffness: 170, damping: 13, delay: 0.15 }}
+  >
+    <div className="premium-trophy">
+      <svg viewBox="0 0 120 120" role="img" aria-label="Trophy">
+        <defs>
+          <linearGradient id="dmeGold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#FFF3B0" />
+            <stop offset="45%" stopColor="#F5C451" />
+            <stop offset="100%" stopColor="#B8860B" />
+          </linearGradient>
+          <linearGradient id="dmeGoldDark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#D4A017" />
+            <stop offset="100%" stopColor="#8A5A00" />
+          </linearGradient>
+          <radialGradient id="dmeGlow">
+            <stop offset="0%" stopColor="#FFE9A8" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#FFE9A8" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="60" cy="58" r="52" fill="url(#dmeGlow)" />
+        <path d="M33 28 H24 a14 14 0 0 0 0 28 h9" fill="none" stroke="url(#dmeGoldDark)" strokeWidth="7" strokeLinecap="round" />
+        <path d="M87 28 H96 a14 14 0 0 1 0 28 h-9" fill="none" stroke="url(#dmeGoldDark)" strokeWidth="7" strokeLinecap="round" />
+        <path d="M36 24 h48 v22 c0 17-10 28-24 28S36 63 36 46Z" fill="url(#dmeGold)" stroke="#8A5A00" strokeWidth="2" />
+        <path d="M42 30 h36 v14 c0 11-7 19-18 19S42 55 42 44Z" fill="rgba(255,255,255,0.18)" />
+        <rect x="55" y="73" width="10" height="14" rx="3" fill="url(#dmeGoldDark)" />
+        <rect x="42" y="86" width="36" height="8" rx="4" fill="url(#dmeGold)" />
+        <rect x="36" y="94" width="48" height="8" rx="4" fill="url(#dmeGoldDark)" />
+        <path d="M60 8 l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5Z" fill="#FFF3B0" />
+        <circle cx="24" cy="16" r="2.5" fill="#FFE9A8" />
+        <circle cx="98" cy="20" r="2" fill="#FFE9A8" />
+      </svg>
+    </div>
+  </motion.div>
 
-  <p
-    style={{
-      position: 'absolute',
-      bottom: '-3vh',               // responsive bottom offset
-      textAlign: 'center',
-      fontSize: '2vh',              // scales with viewport
-      fontWeight: 'bold',
-      width: '100%'
-    }}
+  <motion.p
+    className="trophy-caption"
+    initial={{ opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ delay: 0.55, duration: 0.5 }}
   >
     {t('top20Winners')} - {formatDate(quizDate)}
-  </p>
+  </motion.p>
 </div>
 
 
@@ -256,7 +257,15 @@ export default function WinnersPage() {
       "Rajesh Maraiya - 25 (6 min 02 sec)",
       "Monam Kumari - 25 (6 min 02 sec)"
     ].map((name, i) => (
-      <div key={i} className="winnerr">{name}</div>
+      <motion.div
+        key={i}
+        className="winnerr"
+        initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }}
+        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+        transition={{ delay: 0.6 + i * 0.09, duration: 0.45 }}
+      >
+        {name}
+      </motion.div>
     ))}
 
     {/* duplicate list for seamless loop */}
@@ -268,7 +277,15 @@ export default function WinnersPage() {
       "Rajesh Maraiya - 25 (6 min 02 sec)",
       "Monam Kumari - 25 (6 min 02 sec)"
     ].map((name, i) => (
-      <div key={"dup_" + i} className="winnerr">{name}</div>
+      <motion.div
+        key={"dup_" + i}
+        className="winnerr"
+        initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }}
+        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+        transition={{ delay: 1.15 + i * 0.09, duration: 0.45 }}
+      >
+        {name}
+      </motion.div>
     ))}
   </div>
 </div>

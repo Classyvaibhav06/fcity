@@ -2616,6 +2616,120 @@ body.dark .action-button.secondary:hover {
   background-size: 10000%, 200%;
 }
 
+/* ===== Premium winners podium (trophy + refined confetti) ===== */
+.trophy-stage {
+  position: relative;
+  width: 100%;
+  min-height: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 3vh 0 5vh;
+  isolation: isolate;
+}
+
+.trophy-halo {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 220px;
+  height: 220px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.24) 0%, rgba(255, 209, 102, 0.06) 45%, transparent 70%);
+  filter: blur(4px);
+  z-index: -1;
+  animation: trophyHalo 3.2s ease-in-out infinite;
+}
+
+.trophy-rays {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 190px;
+  height: 190px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 230, 150, 0.14) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 38%, #000 42%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 38%, #000 42%, transparent 72%);
+  z-index: -1;
+  animation: trophyRays 18s linear infinite;
+}
+
+.premium-trophy-enter {
+  position: relative;
+  z-index: 2;
+  width: clamp(96px, 26vw, 132px);
+}
+
+.premium-trophy {
+  position: relative;
+  width: 100%;
+  animation: trophyFloat 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.45))
+          drop-shadow(0 0 12px rgba(255, 193, 7, 0.35));
+}
+
+.premium-trophy svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.premium-trophy::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.7) 50%, transparent 62%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: trophyShine 3.6s ease-in-out infinite;
+}
+
+.trophy-caption {
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+  text-align: center;
+  font-size: clamp(13px, 2.4vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffe9a8;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.premium-confetti {
+  pointer-events: none;
+}
+
+.premium-confetti canvas {
+  opacity: 0.88;
+  filter: saturate(1.1) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+}
+
+@keyframes trophyFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes trophyHalo {
+  0%, 100% { opacity: 0.75; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+}
+
+@keyframes trophyRays {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes trophyShine {
+  0%, 55% { transform: translateX(-120%); opacity: 0; }
+  65% { opacity: 0.9; }
+  100% { transform: translateX(120%); opacity: 0; }
+}
+
 /* Confetti wrapper positioned around trophy */
 .confetti-area {
   position: relative;
