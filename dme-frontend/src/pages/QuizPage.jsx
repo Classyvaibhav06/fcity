@@ -455,6 +455,12 @@ export default function QuizPage() {
           <div className="quiz-loading">
             <div className="quiz-loading-spinner"></div>
             <div className="quiz-loading-text">Loading question...</div>
+            <p className="quiz-status-description">Haven't joined yet? Complete your entry to play.</p>
+            <div className="quiz-action-buttons">
+              <button className="quiz-btn-primary" onClick={() => navigate('/payment')}>
+                Pay &amp; Join
+              </button>
+            </div>
           </div>
         </div>
       </div>
