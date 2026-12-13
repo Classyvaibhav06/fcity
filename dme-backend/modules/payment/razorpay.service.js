@@ -43,3 +43,17 @@ export function verifyWebhookSignature(body, signature) {
 
   return expected === signature;
 }
+
+export function verifyPaymentSignature(orderId, paymentId, signature) {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret) {
+    throw new Error('Razorpay key secret not configured');
+  }
+
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${orderId}|${paymentId}`)
+    .digest('hex');
+
+  return expected === signature;
+}

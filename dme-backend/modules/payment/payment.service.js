@@ -1,6 +1,6 @@
 import { sendPaymentSuccessNotification } from "../notification/notification.service.js";
 import Payment from "./payment.model.js";
-import { createRazorpayOrder, verifyWebhookSignature } from "./razorpay.service.js";
+import { createRazorpayOrder, verifyWebhookSignature, verifyPaymentSignature } from "./razorpay.service.js";
 import redisClient from "../../config/redis.js";
 import User from "../user/user.model.js";
 
@@ -258,10 +258,10 @@ export async function createOrder(userId, { parentalConsent } = {}) {
     throw new Error("Payment cutoff time has passed. Quiz entries are no longer accepted.");
   }
 
-  // Quiz must exist and still be accepting entries (LOCKED state only)
+  // Quiz must exist and be accepting entries (SCHEDULED or LOCKED)
   const Quiz = (await import('../quiz/quiz.model.js')).default;
   const quiz = await Quiz.findOne({ quizDate });
-  if (!quiz || quiz.state !== 'LOCKED') {
+  if (!quiz || !['SCHEDULED', 'LOCKED'].includes(quiz.state)) {
     throw new Error('Entries are not being accepted at this time');
   }
 
@@ -319,11 +319,7 @@ export async function createOrder(userId, { parentalConsent } = {}) {
 /* ---------------- VERIFY PAYMENT ---------------- */
 
 export async function verifyPayment({ userId, orderId, paymentId, signature }) {
-  const valid = verifyWebhookSignature({
-    orderId,
-    paymentId,
-    signature
-  });
+  const valid = verifyPaymentSignature(orderId, paymentId, signature);
 
   if (!valid) throw new Error("Invalid payment signature");
 
@@ -348,17 +344,10 @@ export async function verifyPayment({ userId, orderId, paymentId, signature }) {
 }
 
 export async function verifyPaymentFrontend({ userId, orderId, paymentId, signature }) {
-  // Frontend verification - cosmetic only, doesn't grant eligibility
-  // Actual eligibility granted only via webhook
-  const valid = verifyWebhookSignature({
-    orderId,
-    paymentId,
-    signature
-  });
+  const valid = verifyPaymentSignature(orderId, paymentId, signature);
 
   if (!valid) throw new Error("Invalid payment signature");
 
-  // Just mark as verified, but don't grant eligibility yet
   const payment = await Payment.findOne({
     user: userId,
     razorpayOrderId: orderId
@@ -374,11 +363,36 @@ export async function verifyPaymentFrontend({ userId, orderId, paymentId, signat
     throw new Error("Payment already processed");
   }
 
-  // Mark as verified but not successful yet
-  payment.status = "VERIFIED";
+  payment.status = "SUCCESS";
   payment.razorpayPaymentId = paymentId;
-  payment.razorpaySignature = signature;
+  payment.paymentType = payment.paymentType || "QUIZ_ENTRY";
   await payment.save();
+
+  const user = await User.findById(payment.user);
+  if (user) {
+    user.quizEligibility = {
+      eligibleDate: payment.quizDate,
+      isEligible: true
+    };
+    if (payment.paymentType === "QUIZ_ENTRY") {
+      user.hasPdfAccess = true;
+    }
+    const wasFirstPayment = !user.hasPaidBefore;
+    user.hasPaidBefore = true;
+    await user.save();
+
+    if (wasFirstPayment && user.referredBy) {
+      await completeReferral(user);
+    }
+  }
+
+  try {
+    await redisClient.del(`eligibility:${payment.user}:${payment.quizDate}`);
+    await redisClient.del(`hasPaidEver:${payment.user}`);
+    await redisClient.del(`todayPaidCount:${payment.quizDate}`);
+  } catch {
+    // cache failures should not break payment flow
+  }
 
   return true;
 }

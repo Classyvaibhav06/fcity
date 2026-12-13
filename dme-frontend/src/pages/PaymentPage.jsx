@@ -139,13 +139,18 @@ export default function PaymentPage() {
               razorpay_signature: response.razorpay_signature
             });
 
-            // Check eligibility again after payment verification
-            const eligibilityRes = await API.get('/payments/me/eligibility');
-            if (eligibilityRes.data.eligible) {
+            // Check payment & eligibility status after verification
+            const statusRes = await API.get('/payments/quiz-status');
+            if (statusRes.data?.eligible) {
               alert("✅ Payment Successful! You are now eligible for today's quiz.");
               spinner.remove();
               setLoading(false);
               navigate("/quiz");
+            } else if (statusRes.data?.hasPaidToday) {
+              alert("✅ Payment Successful! You are registered for today's quiz.");
+              spinner.remove();
+              setLoading(false);
+              navigate("/");
             } else {
               alert("⚠️ Payment received but eligibility not granted. Please contact support.");
               spinner.remove();

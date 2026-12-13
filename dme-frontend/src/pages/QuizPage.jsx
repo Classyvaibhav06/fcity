@@ -19,6 +19,7 @@ export default function QuizPage() {
   const [disabled, setDisabled] = useState(false);
   const [answerLocked, setAnswerLocked] = useState(false); // Track if answer is locked
   const [answeredQuestionId, setAnsweredQuestionId] = useState(null); // Track which question was answered
+  const [hasPaidToday, setHasPaidToday] = useState(false);
   const [countdown, setCountdown] = useState({ hours: 0, minutes: 0, seconds: 0 });
 
   const questionIntervalRef = useRef(null);
@@ -209,6 +210,13 @@ export default function QuizPage() {
       } catch (error) {
         setQuizState('ERROR');
         setQuizError(error?.response?.data?.message || error.message);
+      }
+
+      try {
+        const payRes = await API.get('/payments/quiz-status');
+        setHasPaidToday(!!payRes.data?.hasPaidToday);
+      } catch {
+        setHasPaidToday(false);
       }
     };
 
@@ -411,6 +419,13 @@ export default function QuizPage() {
                 <div className="countdown-label">Seconds</div>
               </div>
             </div>
+            {!hasPaidToday && (
+              <div className="quiz-action-buttons" style={{ marginTop: '20px' }}>
+                <button className="quiz-btn-primary" onClick={() => navigate('/payment')}>
+                  Pay ₹5 &amp; Register
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -428,7 +443,12 @@ export default function QuizPage() {
               The quiz is currently locked. It will start at 8:00 PM IST.
             </div>
             <div className="quiz-action-buttons">
-              <button className="quiz-btn-primary" onClick={() => navigate('/')}>
+              {quizState === 'LOCKED' && !hasPaidToday && (
+                <button className="quiz-btn-primary" onClick={() => navigate('/payment')}>
+                  Pay ₹5 &amp; Register
+                </button>
+              )}
+              <button className="quiz-btn-secondary" onClick={() => navigate('/')}>
                 Go Home
               </button>
             </div>
