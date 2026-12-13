@@ -30,6 +30,8 @@ export default function QuizPage() {
   const statusBackoffRef = useRef(60000); // Start with 60 second fallback polling
   const expiresAtRef = useRef(null); // Store expiresAt timestamp
   const currentQuestionIdRef = useRef(null); // Track active questionId across intervals/listeners
+  const answerLockedRef = useRef(false); // Track answer lock across timer closures
+  const expiryPollActiveRef = useRef(false); // Prevent overlapping expiry retries
 
   // F1, F2: Frontend must be passive - always request server state
   const pollCurrentQuestion = async () => {
@@ -48,6 +50,8 @@ export default function QuizPage() {
       setTimeLeft(remaining);
 
       if (isNewQuestion) {
+        expiryPollActiveRef.current = false;
+        answerLockedRef.current = false;
         setDisabled(remaining <= 0);
         setSelectedAnswer(null); // Reset for new question
         setAnswerLocked(false); // Reset answer lock for new question
@@ -81,16 +85,23 @@ export default function QuizPage() {
         setTimeLeft(remaining);
         
         // Disable if timer expired OR answer is locked
-        setDisabled(remaining <= 0 || answerLocked);
+        setDisabled(remaining <= 0 || answerLockedRef.current);
         
-        // If timer expired, automatically proceed to next question
-        // This happens for everyone when timer reaches 0, regardless of whether answer was submitted
-        if (remaining <= 0) {
-          // Wait a bit for server to advance, then fetch new question
-          // Server automatically advances every 15 seconds
-          setTimeout(() => {
-            pollCurrentQuestion();
-          }, 300);
+        // If timer expired, poll with a 400ms initial check and 1.5s retry if server hasn't advanced yet
+        if (remaining <= 0 && !expiryPollActiveRef.current) {
+          expiryPollActiveRef.current = true;
+          const expiredQuestionId = currentQuestionIdRef.current;
+          setTimeout(async () => {
+            await pollCurrentQuestion();
+            if (currentQuestionIdRef.current === expiredQuestionId) {
+              setTimeout(async () => {
+                await pollCurrentQuestion();
+                expiryPollActiveRef.current = false;
+              }, 1500);
+            } else {
+              expiryPollActiveRef.current = false;
+            }
+          }, 400);
         }
       };
 
@@ -193,6 +204,8 @@ export default function QuizPage() {
         const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
         setTimeLeft(remaining);
         if (isNewQuestion) {
+          expiryPollActiveRef.current = false;
+          answerLockedRef.current = false;
           setDisabled(remaining <= 0);
           setSelectedAnswer(null);
           setAnswerLocked(false); // Reset answer lock for new question
@@ -308,6 +321,8 @@ export default function QuizPage() {
     } else {
       setCurrentQuestion(null);
       currentQuestionIdRef.current = null;
+      answerLockedRef.current = false;
+      expiryPollActiveRef.current = false;
       setTimeLeft(15);
       setDisabled(false);
       setAnswerLocked(false);
@@ -324,6 +339,7 @@ export default function QuizPage() {
     if (answeredQuestionId === currentQuestion.questionId) return;
 
     // Lock answer immediately - cannot be undone
+    answerLockedRef.current = true;
     setSelectedAnswer(optionIndex);
     setDisabled(true);
     setAnswerLocked(true);

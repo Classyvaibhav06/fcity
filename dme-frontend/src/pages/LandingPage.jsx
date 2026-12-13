@@ -77,8 +77,8 @@ export default function LandingPage() {
 
     const checkEligibility = async () => {
       try {
-        const res = await API.get('/payments/me/eligibility');
-        setEligible(res.data.eligible);
+        const res = await API.get('/payments/quiz-status');
+        setEligible(!!res.data?.eligible || !!res.data?.hasPaidToday);
       } catch (error) {
         console.error('Failed to check eligibility:', error);
       }
@@ -245,13 +245,9 @@ export default function LandingPage() {
       return;
     }
 
-    // If already eligible, go to quiz or home based on state
+    // If already paid/eligible for today, go to quiz
     if (eligible) {
-      if (quizState === 'LIVE') {
-        navigate('/quiz');
-      } else {
-        navigate('/');
-      }
+      navigate('/quiz');
       return;
     }
 

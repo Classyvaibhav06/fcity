@@ -12,20 +12,18 @@ export const authSchemas = {
         'string.pattern.base': 'Phone number must be a valid 10-digit Indian mobile number'
       }),
 
-    email: Joi.string()
-      .email()
-      .optional(),
-
     mode: Joi.string()
-      .valid('SMS', 'EMAIL')
+      .valid('SMS')
       .default('SMS')
-  }).xor('phone', 'email'), // Must provide either phone or email, not both
+  }),
 
   verifyOtp: Joi.object({
-    contact: Joi.alternatives().try(
-      Joi.string().pattern(/^[6-9]\d{9}$/),
-      Joi.string().email()
-    ).required(),
+    contact: Joi.string()
+      .pattern(/^[6-9]\d{9}$/)
+      .required()
+      .messages({
+        'string.pattern.base': 'Phone number must be a valid 10-digit Indian mobile number'
+      }),
 
     otp: Joi.string()
       .pattern(/^\d{6}$/)
