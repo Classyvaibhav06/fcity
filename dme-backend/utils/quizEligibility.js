@@ -8,7 +8,9 @@ export function isProfileComplete(user) {
   const hasName = !!(user.fullName || user.name);
   const hasUsername = !!user.username;
   const hasAge = !!user.age && user.age >= 13 && user.age <= 99;
-  const hasClass = !!user.classGrade && ['10th', '12th', 'Other'].includes(user.classGrade);
+  const hasClass =
+    (!!user.classGrade && ['10th', '12th', 'Other'].includes(user.classGrade)) ||
+    (!!user.class && ['10', '12', 'Other'].includes(user.class));
   const hasSchool = !!user.schoolName && user.schoolName.trim().length > 0;
   const hasGender = !!user.gender && ['Male', 'Female', 'Other'].includes(user.gender);
   
