@@ -28,6 +28,7 @@ export default function QuizPage() {
   const statusPollCountRef = useRef(0);
   const statusBackoffRef = useRef(60000); // Start with 60 second fallback polling
   const expiresAtRef = useRef(null); // Store expiresAt timestamp
+  const currentQuestionIdRef = useRef(null); // Track active questionId across intervals/listeners
 
   // F1, F2: Frontend must be passive - always request server state
   const pollCurrentQuestion = async () => {
@@ -35,6 +36,8 @@ export default function QuizPage() {
       // F1: Always request server for state - do not compute locally
       const res = await API.get('/quiz/current-question');
       const question = res.data;
+      const isNewQuestion = question.questionId !== currentQuestionIdRef.current;
+      currentQuestionIdRef.current = question.questionId;
       setCurrentQuestion(question);
       
       // F2: Respect backend timeRemaining - use server timestamp
@@ -42,10 +45,15 @@ export default function QuizPage() {
       expiresAtRef.current = expiresAt.getTime();
       const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
       setTimeLeft(remaining);
-      setDisabled(remaining <= 0);
-      setSelectedAnswer(null); // Reset for new question
-      setAnswerLocked(false); // Reset answer lock for new question
-      setAnsweredQuestionId(null); // Reset answered question ID
+
+      if (isNewQuestion) {
+        setDisabled(remaining <= 0);
+        setSelectedAnswer(null); // Reset for new question
+        setAnswerLocked(false); // Reset answer lock for new question
+        setAnsweredQuestionId(null); // Reset answered question ID
+      } else if (remaining <= 0) {
+        setDisabled(true);
+      }
     } catch (error) {
       if (error.response?.status === 404) {
         // 404 can mean "Quiz not live" (LOCKED state) as well as "ended".
@@ -170,15 +178,21 @@ export default function QuizPage() {
     // Listen for new question data via WebSocket (if backend sends it)
     const handleNewQuestion = (data) => {
       if (data.quizDate === today && data.question) {
+        const isNewQuestion = data.question.questionId !== currentQuestionIdRef.current;
+        currentQuestionIdRef.current = data.question.questionId;
         setCurrentQuestion(data.question);
         const expiresAt = new Date(data.question.expiresAt);
         expiresAtRef.current = expiresAt.getTime();
         const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
         setTimeLeft(remaining);
-        setDisabled(remaining <= 0);
-        setSelectedAnswer(null);
-        setAnswerLocked(false); // Reset answer lock for new question
-        setAnsweredQuestionId(null); // Reset answered question ID
+        if (isNewQuestion) {
+          setDisabled(remaining <= 0);
+          setSelectedAnswer(null);
+          setAnswerLocked(false); // Reset answer lock for new question
+          setAnsweredQuestionId(null); // Reset answered question ID
+        } else if (remaining <= 0) {
+          setDisabled(true);
+        }
       }
     };
 
@@ -277,6 +291,7 @@ export default function QuizPage() {
       };
     } else {
       setCurrentQuestion(null);
+      currentQuestionIdRef.current = null;
       setTimeLeft(15);
       setDisabled(false);
       setAnswerLocked(false);
