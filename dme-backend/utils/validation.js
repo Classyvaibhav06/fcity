@@ -177,7 +177,7 @@ export const paymentSchemas = {
 
     quizDate: Joi.string()
       .pattern(/^\d{4}-\d{2}-\d{2}$/)
-      .required()
+      .optional()
   }),
 
   refundRequest: Joi.object({
@@ -200,7 +200,7 @@ export const quizSchemas = {
   joinQuiz: Joi.object({
     quizDate: Joi.string()
       .pattern(/^\d{4}-\d{2}-\d{2}$/)
-      .required(),
+      .optional(),
 
     deviceId: Joi.string()
       .max(100)
@@ -239,7 +239,7 @@ export const quizSchemas = {
   createQuiz: Joi.object({
     quizDate: Joi.string()
       .pattern(/^\d{4}-\d{2}-\d{2}$/)
-      .required(),
+      .optional(),
 
     classGrade: Joi.string()
       .valid('10', '12')
