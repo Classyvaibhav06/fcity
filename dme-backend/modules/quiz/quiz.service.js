@@ -12,18 +12,25 @@ import { canTransition, transitionQuiz, isQuizLive, isQuizClosed } from "./quiz.
 import { evaluateEligibility } from "../../utils/quizEligibility.js";
 import ObservabilityService from "../monitoring/observability.service.js";
 import { logAdminAction } from "../admin/adminAudit.service.js";
-import { sendQuizCompletionNotification } from "../notification/notification.service.js";
+import {
+  sendQuizCompletionNotification,
+  sendQuizLiveNotifications,
+  sendTop20WinnerNotifications
+} from "../notification/notification.service.js";
 import { updateUserStreak, getUserStreakStats } from "../user/streak.service.js";
 import { evaluateEligibilityForWinners } from "./quizEligibility.js";
 import { createQuizAttemptAtomic } from "./quizAttempt.atomic.js";
 import { acquireJoinSlot, releaseJoinSlot } from "./quizJoinQueue.js";
 
 const quizIntervals = new Map();
+const publishTimers = new Map();
 const redisFallback = new Map();
 
 export function stopQuizIntervals() {
   for (const [, interval] of quizIntervals) clearInterval(interval);
   quizIntervals.clear();
+  for (const [, timer] of publishTimers) clearTimeout(timer);
+  publishTimers.clear();
 }
 
 async function redisGetSafe(key, fallback) {
@@ -1154,15 +1161,22 @@ export async function startQuiz(quizDate) {
 
   await transitionQuiz(quizDate, 'LIVE');
 
+  // Notify paid & eligible users that quiz is now LIVE
+  sendQuizLiveNotifications(quizDate).catch(err =>
+    console.error(`Failed to send live notifications for ${quizDate}:`, err.message)
+  );
+
   // Set initial question index and start time
   await setCurrentQuestionIndex(quizDate, 0);
   await setQuestionStartTime(quizDate, Date.now());
+
+  const lastQuestionIndex = Math.max(0, (quiz.questions?.length || 50) - 1);
 
   // Start question advancement
   const interval = setInterval(async () => {
     try {
       const current = await getCurrentQuestionIndex(quizDate);
-      if (current < 49) {
+      if (current < lastQuestionIndex) {
         const nextIndex = current + 1;
         await setCurrentQuestionIndex(quizDate, nextIndex);
         await setQuestionStartTime(quizDate, Date.now());
@@ -1177,6 +1191,11 @@ export async function startQuiz(quizDate) {
       } else {
         clearInterval(interval);
         quizIntervals.delete(quizDate);
+        try {
+          await endQuiz(quizDate);
+        } catch (endErr) {
+          console.error(`Error auto-ending quiz ${quizDate}:`, endErr);
+        }
       }
     } catch (error) {
       console.error('Error advancing question:', error);
@@ -1185,6 +1204,35 @@ export async function startQuiz(quizDate) {
 
   quizIntervals.set(quizDate, interval);
   console.log(`Quiz ${quizDate} started`);
+}
+
+export async function publishQuizResults(quizDate) {
+  const quiz = await Quiz.findOne({ quizDate });
+  if (!quiz) return null;
+
+  if (quiz.state === 'RESULT_PUBLISHED') {
+    return quiz;
+  }
+
+  if (quiz.state === 'ENDED') {
+    await calculateAndPersistWinners(quizDate);
+  }
+
+  const updatedQuiz = await transitionQuiz(quizDate, 'RESULT_PUBLISHED');
+
+  try {
+    await redisClient.del(`winners:${quizDate}`);
+  } catch {
+    // ignore cache clear errors
+  }
+
+  const winners = await Winner.find({ quizDate }).sort({ rank: 1 }).limit(20).lean();
+  sendTop20WinnerNotifications(quizDate, winners).catch(err =>
+    console.error(`Failed to notify Top 20 winners for ${quizDate}:`, err.message)
+  );
+
+  console.log(`Quiz ${quizDate} results published and Top 20 winners notified`);
+  return updatedQuiz;
 }
 
 export async function endQuiz(quizDate) {
@@ -1217,10 +1265,23 @@ export async function endQuiz(quizDate) {
     }
   }
 
-  // Evaluate winners
+  // Evaluate winners (moves quiz to FINALIZED; admin can view immediately)
   await calculateAndPersistWinners(quizDate);
 
-  console.log(`Quiz ${quizDate} ended and evaluated`);
+  // Schedule public result publication & Top 20 winner notifications 30 minutes after quiz end
+  if (publishTimers.has(quizDate)) {
+    clearTimeout(publishTimers.get(quizDate));
+  }
+  const PUBLISH_DELAY_MS = 30 * 60 * 1000;
+  const timer = setTimeout(() => {
+    publishTimers.delete(quizDate);
+    publishQuizResults(quizDate).catch(err =>
+      console.error(`Error publishing results for ${quizDate}:`, err)
+    );
+  }, PUBLISH_DELAY_MS);
+  publishTimers.set(quizDate, timer);
+
+  console.log(`Quiz ${quizDate} ended and evaluated; public results scheduled in 30 minutes`);
 }
 
 export async function getCurrentQuestion(userId) {

@@ -147,25 +147,24 @@ export default function QuizAnalyticsPage() {
 
       if (history.length > 0) {
         const totalQuizzes = history.length;
-        const totalScore = history.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
-        const totalCorrect = history.reduce((sum, q) => {
-          // Try to get correctAnswers from the history entry, fallback to score if not available
+        const paidHistory = history.filter(q => q.counted && !q.locked);
+        const totalScore = paidHistory.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+        const totalCorrect = paidHistory.reduce((sum, q) => {
           const correct = Number(q.correctAnswers);
           if (!isNaN(correct) && correct > 0) return sum + correct;
-          // If correctAnswers is missing, use score as approximation (1 point per correct answer)
           return sum + (Number(q.score) || 0);
         }, 0);
-        const totalQuestions = history.reduce((sum, q) => {
+        const totalQuestions = paidHistory.reduce((sum, q) => {
           const total = Number(q.totalQuestions);
-          return sum + (isNaN(total) || total === 0 ? 50 : total); // Default to 50 if missing
+          return sum + (isNaN(total) || total === 0 ? 50 : total);
         }, 0);
-        const validRanks = history.filter(q => q.rank && Number(q.rank) > 0 && Number(q.rank) !== Infinity);
+        const validRanks = paidHistory.filter(q => q.rank && Number(q.rank) > 0 && Number(q.rank) !== Infinity);
         const totalRank = validRanks.reduce((sum, q) => sum + (Number(q.rank) || 0), 0);
 
         setStats({
           totalQuizzes,
-          averageScore: totalQuizzes > 0 ? Math.round(totalScore / totalQuizzes) : 0,
-          bestScore: Math.max(...history.map(q => Number(q.score) || 0), 0),
+          averageScore: paidHistory.length > 0 ? Math.round(totalScore / paidHistory.length) : 0,
+          bestScore: paidHistory.length > 0 ? Math.max(...paidHistory.map(q => Number(q.score) || 0), 0) : 0,
           totalCorrect,
           totalQuestions,
           averageRank: validRanks.length > 0 ? Math.round(totalRank / validRanks.length) : 0,

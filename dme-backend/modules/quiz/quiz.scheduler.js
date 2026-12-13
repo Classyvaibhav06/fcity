@@ -41,6 +41,14 @@ export async function recoverQuizState() {
       console.log(`[RECOVERY] Finalizing winners for completed quiz ${today}`);
       await QuizService.finalizeWinners(today);
     }
+    // Quiz finalized >= 30 minutes ago but not yet published
+    else if (quiz.state === "FINALIZED") {
+      const refTime = new Date(quiz.endedAt || quiz.finalizedAt || Date.now()).getTime();
+      if (Date.now() - refTime >= 30 * 60 * 1000) {
+        console.log(`[RECOVERY] Publishing results for finalized quiz ${today}`);
+        await QuizService.publishQuizResults(today);
+      }
+    }
   } catch (err) {
     console.error("[QUIZ] Error during crash recovery:", err);
   }
@@ -127,6 +135,26 @@ export function startQuizScheduler() {
           console.log(`[CRON] Quiz ended for ${today}`);
         } catch (err) {
           console.error(`[CRON] Error ending quiz for ${today}:`, err);
+        }
+      },
+      { timezone: "Asia/Kolkata" }
+    )
+  );
+
+  // 5️⃣ Publish results 30 minutes after quiz end at 21:00 IST
+  scheduledTasks.push(
+    cron.schedule(
+      "0 21 * * *",
+      async () => {
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        try {
+          const quiz = await Quiz.findOne({ quizDate: today });
+          if (quiz && (quiz.state === "FINALIZED" || quiz.state === "ENDED")) {
+            await QuizService.publishQuizResults(today);
+            console.log(`[CRON] Quiz results published for ${today}`);
+          }
+        } catch (err) {
+          console.error(`[CRON] Error publishing quiz results for ${today}:`, err);
         }
       },
       { timezone: "Asia/Kolkata" }

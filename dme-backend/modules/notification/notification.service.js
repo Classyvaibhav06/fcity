@@ -257,3 +257,123 @@ export async function sendStreakNotification(userId, streakCount, milestoneType)
     console.error('Error sending streak notification:', error);
   }
 }
+
+/**
+ * Send "Quiz is LIVE" notifications only to paid & eligible users
+ * @param {string} quizDate - Date in YYYY-MM-DD format
+ */
+export async function sendQuizLiveNotifications(quizDate) {
+  try {
+    const paidPayments = await Payment.find({
+      quizDate,
+      status: "SUCCESS"
+    }).populate('user', 'phone name email fcmToken').select('user');
+
+    if (paidPayments.length === 0) {
+      return { success: true, recipients: 0, pushSent: 0, quizDate };
+    }
+
+    const fcmTokens = paidPayments
+      .map(p => p.user?.fcmToken)
+      .filter(Boolean);
+
+    if (fcmTokens.length > 0) {
+      await sendMulticastNotification(
+        fcmTokens,
+        'Quiz is LIVE Now!',
+        `Today's quiz (${quizDate}) is now LIVE! Join now to play.`,
+        {
+          type: 'quiz_live',
+          quizDate,
+          action: 'open_quiz'
+        }
+      );
+    }
+
+    for (const payment of paidPayments) {
+      const user = payment.user;
+      if (user?.email) {
+        try {
+          await sendNotificationEmail(
+            user.email,
+            'Quiz is LIVE Now!',
+            `Dear ${user.name || 'Participant'},\n\nToday's quiz (${quizDate}) is now LIVE!\nOpen Daily Mind Education and join now.\n\nGood luck!\nDaily Mind Education Team`
+          );
+        } catch (emailErr) {
+          console.error(`Failed to send live email to ${user.email}:`, emailErr.message);
+        }
+      }
+    }
+
+    return { success: true, recipients: paidPayments.length, pushSent: fcmTokens.length, quizDate };
+  } catch (error) {
+    console.error('Error sending quiz live notifications:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Notify only the Top 20 winners once quiz results are published
+ * @param {string} quizDate - Date in YYYY-MM-DD format
+ * @param {Array} winners - Top 20 winner documents
+ */
+export async function sendTop20WinnerNotifications(quizDate, winners = []) {
+  try {
+    const top20 = winners.slice(0, 20);
+    if (top20.length === 0) {
+      return { success: true, notified: 0, quizDate };
+    }
+
+    const userIds = top20.map(w => w.user?._id || w.user).filter(Boolean);
+    const users = await User.find({ _id: { $in: userIds } }).select('name email phone fcmToken').lean();
+    const userMap = new Map(users.map(u => [u._id.toString(), u]));
+
+    let notified = 0;
+    for (const w of top20) {
+      const uid = (w.user?._id || w.user)?.toString();
+      const user = uid ? userMap.get(uid) : null;
+      if (!user) continue;
+
+      if (user.fcmToken) {
+        try {
+          await sendPushNotification(
+            user.fcmToken,
+            `Congratulations! Top 20 Winner (#${w.rank})`,
+            `You ranked #${w.rank} in the ${quizDate} quiz with a score of ${w.score}!`,
+            {
+              type: 'winner_announced',
+              quizDate,
+              rank: String(w.rank),
+              score: String(w.score),
+              action: 'view_winners'
+            }
+          );
+        } catch (pushErr) {
+          console.error(`Failed winner push to ${user._id}:`, pushErr.message);
+        }
+      }
+
+      if (user.email) {
+        try {
+          await sendQuizResultEmail(
+            user.email,
+            user.name || 'Winner',
+            quizDate,
+            w.score,
+            w.rank,
+            top20.length
+          );
+        } catch (emailErr) {
+          console.error(`Failed winner email to ${user.email}:`, emailErr.message);
+        }
+      }
+
+      notified += 1;
+    }
+
+    return { success: true, notified, quizDate };
+  } catch (error) {
+    console.error('Error sending Top 20 winner notifications:', error);
+    return { success: false, error: error.message };
+  }
+}

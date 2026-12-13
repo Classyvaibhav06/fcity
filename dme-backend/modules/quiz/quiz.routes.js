@@ -308,8 +308,8 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
     const QuizAttempt = (await import('./quizAttempt.model.js')).default;
 
     const [quizDoc, recentQuizzes] = await Promise.all([
-      Quiz.findOne({ quizDate: today }).select('questions state').lean(),
-      Quiz.find({ state: { $in: ['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'] } })
+      Quiz.findOne({ quizDate: today }).select('questions state endedAt finalizedAt').lean(),
+      Quiz.find({ state: { $in: ['RESULT_PUBLISHED'] } })
         .sort({ quizDate: -1 })
         .limit(15)
         .select('quizDate title')
@@ -318,6 +318,23 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
 
     const totalQuestions = quizDoc?.questions?.length || 50;
     const availableDates = recentQuizzes.map(q => ({ quizDate: q.quizDate, title: q.title || 'Daily Quiz' }));
+
+    // Hold public leaderboard for 30 minutes after quiz end until RESULT_PUBLISHED
+    if (quizDoc && ['ENDED', 'FINALIZED'].includes(quizDoc.state)) {
+      const baseTime = new Date(quizDoc.endedAt || quizDoc.finalizedAt || Date.now()).getTime();
+      const publishAt = new Date(baseTime + 30 * 60 * 1000).toISOString();
+      return res.json({
+        success: true,
+        winners: [],
+        quizDate: today,
+        totalParticipants: 0,
+        resultPublished: false,
+        publishAt,
+        myResult: null,
+        availableDates,
+        message: 'Results will be published 30 minutes after the quiz ends.'
+      });
+    }
 
     let myResult = null;
     if (requestUserId) {
