@@ -146,6 +146,37 @@ export async function recoverQuizAdvancement() {
 
 
 
+export function calculateStars(score, totalQuestions = 50) {
+  const safeTotal = totalQuestions > 0 ? totalQuestions : 50;
+  const pct = (Math.max(0, score) / safeTotal) * 100;
+  if (pct >= 85) return 5;
+  if (pct >= 65) return 4;
+  if (pct >= 45) return 3;
+  if (pct >= 25) return 2;
+  if (pct > 0) return 1;
+  return 0;
+}
+
+function computeAttemptTotalTimeMs(attempt) {
+  if (Array.isArray(attempt.answerTimestamps) && attempt.answerTimestamps.length > 0) {
+    let total = 0;
+    const starts = Array.isArray(attempt.questionStartTimes) ? attempt.questionStartTimes : [];
+    for (let i = 0; i < attempt.answerTimestamps.length; i++) {
+      const ansTs = attempt.answerTimestamps[i];
+      if (!ansTs) continue;
+      const ansMs = new Date(ansTs).getTime();
+      const startMs = starts[i] ? new Date(starts[i]).getTime() : (attempt.quizStartedAt ? new Date(attempt.quizStartedAt).getTime() : ansMs);
+      const diff = Math.max(0, Math.min(15000, ansMs - startMs));
+      total += diff;
+    }
+    if (total > 0) return total;
+  }
+  if (attempt.completedAt && attempt.quizStartedAt) {
+    return Math.max(0, new Date(attempt.completedAt).getTime() - new Date(attempt.quizStartedAt).getTime());
+  }
+  return attempt.totalTimeMs || 0;
+}
+
 function sortAttemptsDeterministic(a, b) {
   if (b.attempt.score !== a.attempt.score) return b.attempt.score - a.attempt.score;
   if (a.attempt.totalTimeMs !== b.attempt.totalTimeMs) return a.attempt.totalTimeMs - b.attempt.totalTimeMs;
@@ -258,6 +289,7 @@ export async function finalizeQuizAttempt(userId, quizDate) {
     }
 
     attempt.score = score;
+    attempt.totalTimeMs = computeAttemptTotalTimeMs(attempt);
     attempt.answersSaved = true;
     attempt.isEligible = eligibility.eligible;
     attempt.counted = eligibility.eligible;
@@ -570,11 +602,13 @@ export async function calculateAndPersistWinners(quizDate, options = {}) {
         score: attempt.score
       };
 
+      const totalQuestions = quiz.questions?.length || 50;
       return {
         quizDate,
         user: attempt.user._id,
         rank: index + 1,
         score: attempt.score,
+        accuracy: Math.round((attempt.score / totalQuestions) * 100),
         totalTimeMs: attempt.totalTimeMs,
         quizSnapshot,
         attemptSnapshot,
@@ -953,24 +987,54 @@ export async function getUserQuizAnalytics(userId) {
     const totalScore = attempts.reduce((sum, attempt) => sum + attempt.score, 0);
     const averageScore = Math.round((totalScore / totalQuizzes) * 2); // Convert to percentage out of 50
 
-    // Get ranks from winners collection
+    // Get ranks from winners collection and eligible attempts (for ranks > 20)
     const quizDates = attempts.map(a => a.quizDate);
-    const winners = await Winner.find({ quizDate: { $in: quizDates } })
-      .populate('user', 'name username');
+    const [winners, quizzesForDates, allEligibleForDates] = await Promise.all([
+      Winner.find({ quizDate: { $in: quizDates } }).populate('user', 'name username'),
+      Quiz.find({ quizDate: { $in: quizDates } }).select('quizDate title questions state').lean(),
+      QuizAttempt.find({ quizDate: { $in: quizDates }, answersSaved: true, isEligible: true, counted: true })
+        .select('user quizDate score totalTimeMs completedAt createdAt')
+        .lean()
+    ]);
+
+    const quizMap = new Map(quizzesForDates.map(q => [q.quizDate, q]));
+    const rankedByDate = new Map();
+    for (const d of quizDates) {
+      const list = allEligibleForDates
+        .filter(a => a.quizDate === d)
+        .map(a => ({ attempt: a }))
+        .sort(sortAttemptsDeterministic);
+      rankedByDate.set(d, list);
+    }
 
     const quizHistory = attempts.map(attempt => {
-      // Find winner entry for this quiz date
+      const quizMeta = quizMap.get(attempt.quizDate);
+      const totalQuestions = quizMeta?.questions?.length || 50;
+      const isPaidAndEligible = !!(attempt.isEligible && attempt.counted);
+
       const winnerEntry = winners.find(w => w.quizDate === attempt.quizDate && w.user && w.user._id.toString() === userId.toString());
-      const userRank = winnerEntry ? winnerEntry.rank : null;
+      let userRank = winnerEntry ? winnerEntry.rank : null;
+      if (!userRank && isPaidAndEligible) {
+        const list = rankedByDate.get(attempt.quizDate) || [];
+        const idx = list.findIndex(item => item.attempt.user.toString() === userId.toString());
+        if (idx !== -1) userRank = idx + 1;
+      }
+
+      const stars = isPaidAndEligible ? calculateStars(attempt.score, totalQuestions) : null;
 
       return {
         date: attempt.quizDate,
-        score: attempt.score,
-        rank: userRank,
+        title: quizMeta?.title || 'Daily Quiz',
+        quizState: quizMeta?.state || null,
+        score: isPaidAndEligible ? attempt.score : null,
+        stars,
+        locked: !isPaidAndEligible,
+        rank: isPaidAndEligible ? userRank : null,
         timeTaken: attempt.totalTimeMs ? `${Math.round(attempt.totalTimeMs / 1000)}s` : null,
         timeSpent: attempt.totalTimeMs || 0,
-        correctAnswers: attempt.score, // Assuming score = correct answers
-        totalQuestions: 50, // Standard quiz has 50 questions
+        correctAnswers: isPaidAndEligible ? attempt.score : null,
+        totalQuestions,
+        isEligible: attempt.isEligible,
         counted: attempt.counted
       };
     });
@@ -1137,6 +1201,20 @@ export async function endQuiz(quizDate) {
   if (interval) {
     clearInterval(interval);
     quizIntervals.delete(quizDate);
+  }
+
+  // Auto-finalize any unsubmitted attempts before calculating winners
+  const unfinalizedAttempts = await QuizAttempt.find({
+    quizDate,
+    answersSaved: { $ne: true }
+  }).select('user');
+
+  for (const unfinalized of unfinalizedAttempts) {
+    try {
+      await finalizeQuizAttempt(unfinalized.user, quizDate);
+    } catch (finalizeErr) {
+      console.warn(`Failed to auto-finalize attempt for user ${unfinalized.user}:`, finalizeErr.message);
+    }
   }
 
   // Evaluate winners

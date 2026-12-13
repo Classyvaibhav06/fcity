@@ -26,6 +26,17 @@ export default function QuizAnalyticsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [liveQuizAnalytics, setLiveQuizAnalytics] = useState(null);
   const [todayQuiz, setTodayQuiz] = useState(null);
+  const [selectedQuizIndex, setSelectedQuizIndex] = useState(0);
+
+  const renderStars = (count = 0) => {
+    const safeCount = Math.max(0, Math.min(5, Number(count) || 0));
+    return (
+      <span style={{ fontSize: '28px', letterSpacing: '4px', color: '#f5b301' }}>
+        {'★'.repeat(safeCount)}
+        <span style={{ color: '#ccc' }}>{'☆'.repeat(5 - safeCount)}</span>
+      </span>
+    );
+  };
 
   useEffect(() => {
     if (!user) {
@@ -329,58 +340,106 @@ export default function QuizAnalyticsPage() {
               </button>
             </div>
           ) : (
-            <div className="quiz-list">
-              {quizHistory.map((quiz, index) => (
-                <div key={quiz._id || quiz.quizId || `quiz-${index}`} className="quiz-item">
-                  <div className="quiz-header">
-                    <div className="quiz-date">
-                      <span className="date-icon">📅</span>
-                      <span>{formatDate(quiz.date)}</span>
-                    </div>
-                    <div className="quiz-rank">
-                      <span className="rank-badge">{getRankBadge(quiz.rank || 0)}</span>
-                      <span className="rank-text">
-                        Rank #{quiz.rank && Number(quiz.rank) > 0 ? quiz.rank : 'N/A'}
-                      </span>
-                    </div>
-                  </div>
+            <div>
+              {/* Past Quiz Switcher */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+                {quizHistory.map((quiz, index) => (
+                  <button
+                    key={quiz._id || quiz.quizId || `switch-${index}`}
+                    type="button"
+                    onClick={() => setSelectedQuizIndex(index)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '20px',
+                      border: selectedQuizIndex === index ? '2px solid #660000' : '1px solid #ccc',
+                      backgroundColor: selectedQuizIndex === index ? '#660000' : '#fff',
+                      color: selectedQuizIndex === index ? '#fff' : '#333',
+                      cursor: 'pointer',
+                      fontWeight: selectedQuizIndex === index ? 'bold' : 'normal',
+                      fontSize: '13px'
+                    }}
+                  >
+                    📅 {formatDate(quiz.date)} {quiz.title ? `— ${quiz.title}` : ''}
+                  </button>
+                ))}
+              </div>
 
-                  <div className="quiz-stats">
-                    <div className="stat-row">
-                      <span className="stat-label">{t('score')}:</span>
-                      <span className="stat-value">{quiz.score || 0} {t('points')}</span>
-                    </div>
-                    <div className="stat-row">
-                      <span className="stat-label">{t('correct')}:</span>
-                      <span className="stat-value">
-                        {quiz.correctAnswers || quiz.score || 0}/{quiz.totalQuestions || 50}
-                      </span>
-                    </div>
-                    <div className="stat-row">
-                      <span className="stat-label">{t('accuracy')}:</span>
-                      <span className="stat-value">
-                        {getAccuracy(quiz.correctAnswers || quiz.score || 0, quiz.totalQuestions || 50)}%
-                      </span>
-                    </div>
-                    <div className="stat-row">
-                      <span className="stat-label">{t('time')}:</span>
-                      <span className="stat-value">{quiz.timeSpent ? Math.round(quiz.timeSpent / 60) : 0} {t('min')}</span>
-                    </div>
-                  </div>
+              {/* Selected Quiz Star Scorecard (Paid = Stars, Unpaid = Blurred + Lock) */}
+              {(() => {
+                const quiz = quizHistory[selectedQuizIndex] || quizHistory[0];
+                if (!quiz) return null;
+                const isLocked = quiz.locked || !quiz.counted;
+                const stars = typeof quiz.stars === 'number'
+                  ? quiz.stars
+                  : Math.min(5, Math.ceil(((quiz.correctAnswers || quiz.score || 0) / (quiz.totalQuestions || 50)) * 5));
 
-                  <div className="quiz-performance">
-                    <div className="performance-bar">
-                      <div 
-                        className="performance-fill"
-                        style={{ width: `${getAccuracy(quiz.correctAnswers || quiz.score || 0, quiz.totalQuestions || 50)}%` }}
-                      ></div>
+                return (
+                  <div
+                    className="quiz-item"
+                    style={{ position: 'relative', overflow: 'hidden', minHeight: '190px' }}
+                  >
+                    <div
+                      style={{
+                        filter: isLocked ? 'blur(8px)' : 'none',
+                        userSelect: isLocked ? 'none' : 'auto',
+                        pointerEvents: isLocked ? 'none' : 'auto',
+                        transition: 'filter 0.2s ease'
+                      }}
+                    >
+                      <div className="quiz-header">
+                        <div className="quiz-date">
+                          <span className="date-icon">📅</span>
+                          <span>{formatDate(quiz.date)} {quiz.title ? `• ${quiz.title}` : ''}</span>
+                        </div>
+                        <div className="quiz-rank">
+                          <span className="rank-badge">{getRankBadge(quiz.rank || 0)}</span>
+                          <span className="rank-text">
+                            Rank #{quiz.rank && Number(quiz.rank) > 0 ? quiz.rank : 'N/A'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={{ textAlign: 'center', padding: '18px 10px' }}>
+                        <div>{renderStars(isLocked ? 4 : stars)}</div>
+                        <p style={{ margin: '10px 0 4px', fontSize: '18px', fontWeight: 'bold', color: '#333' }}>
+                          You scored {isLocked ? '?' : stars} out of 5 stars
+                        </p>
+                        <p style={{ margin: 0, fontSize: '13px', color: '#666' }}>
+                          Time: {quiz.timeTaken || `${quiz.timeSpent ? Math.round(quiz.timeSpent / 1000) : 0}s`}
+                        </p>
+                      </div>
                     </div>
-                    <span className="performance-text">
-                      {getAccuracy(quiz.correctAnswers || quiz.score || 0, quiz.totalQuestions || 50)}% {t('accuracy')}
-                    </span>
+
+                    {isLocked && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: 'rgba(255, 255, 255, 0.45)',
+                          padding: '16px',
+                          textAlign: 'center'
+                        }}
+                      >
+                        <div style={{ fontSize: '36px', marginBottom: '6px' }}>🔒</div>
+                        <div style={{ fontWeight: 'bold', fontSize: '15px', color: '#222', marginBottom: '8px' }}>
+                          Unpaid Quiz Attempt — Scorecard Locked
+                        </div>
+                        <button
+                          type="button"
+                          className="quiz-btn"
+                          onClick={() => window.location.href = "/payment"}
+                        >
+                          Pay ₹5 for Today&apos;s Quiz
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })()}
             </div>
           )}
         </div>

@@ -17,6 +17,8 @@ export default function WinnersPage() {
   const { t } = useTranslation();
   const { date } = useParams(); // Optional date parameter
   const [winners, setWinners] = useState([]);
+  const [myResult, setMyResult] = useState(null);
+  const [availableDates, setAvailableDates] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [error, setError] = useState(null);
@@ -98,6 +100,11 @@ export default function WinnersPage() {
       const params = dateParam ? { quizDate: dateParam } : {};
       const response = await API.get(endpoint, { params });
       
+      setMyResult(response.data.myResult || null);
+      if (Array.isArray(response.data.availableDates)) {
+        setAvailableDates(response.data.availableDates);
+      }
+
       if (response.data.winners && response.data.winners.length > 0) {
         setWinners(response.data.winners);
         setTotalParticipants(response.data.totalParticipants || 0);
@@ -112,6 +119,7 @@ export default function WinnersPage() {
     } catch (error) {
       setError("Failed to load winners data");
       setWinners([]);
+      setMyResult(null);
       setResultPublished(false);
     } finally {
       setLoading(false);
@@ -312,6 +320,86 @@ export default function WinnersPage() {
               }}
             />
           </div>
+
+          {/* Past Quiz Switcher Pills */}
+          {availableDates.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginBottom: '16px' }}>
+              {availableDates.map((item) => (
+                <button
+                  key={item.quizDate}
+                  type="button"
+                  onClick={() => setSelectedDate(item.quizDate)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '18px',
+                    border: selectedDate === item.quizDate ? '2px solid #660000' : '1px solid #ccc',
+                    backgroundColor: selectedDate === item.quizDate ? '#660000' : '#fff',
+                    color: selectedDate === item.quizDate ? '#fff' : '#333',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    fontWeight: selectedDate === item.quizDate ? 'bold' : 'normal'
+                  }}
+                >
+                  {item.quizDate}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Personal Result Card for Paid Users Outside Top 20 (or Blurred Lock for Unpaid) */}
+          {myResult && myResult.paid && !myResult.inTop20 && (
+            <div style={{
+              backgroundColor: '#fff8e1',
+              border: '2px solid #f5b301',
+              borderRadius: '14px',
+              padding: '16px',
+              marginBottom: '20px',
+              textAlign: 'center'
+            }}>
+              <h4 style={{ margin: '0 0 8px', color: '#660000' }}>Your Quiz Result</h4>
+              <div style={{ fontSize: '24px', color: '#f5b301', marginBottom: '6px' }}>
+                {'★'.repeat(myResult.stars || 0)}
+                <span style={{ color: '#ccc' }}>{'☆'.repeat(5 - (myResult.stars || 0))}</span>
+              </div>
+              <p style={{ margin: '4px 0', fontWeight: 'bold', color: '#333' }}>
+                Rank #{myResult.rank || 'N/A'} • Score: {myResult.score} • {myResult.stars} / 5 Stars
+              </p>
+              <p style={{ margin: 0, fontSize: '12px', color: '#666' }}>
+                (Top 20 are displayed in the leaderboard below)
+              </p>
+            </div>
+          )}
+
+          {myResult && myResult.locked && (
+            <div style={{
+              position: 'relative',
+              overflow: 'hidden',
+              border: '1px solid #ddd',
+              borderRadius: '14px',
+              padding: '20px',
+              marginBottom: '20px',
+              textAlign: 'center'
+            }}>
+              <div style={{ filter: 'blur(8px)', userSelect: 'none', pointerEvents: 'none' }}>
+                <div style={{ fontSize: '24px', color: '#f5b301' }}>★★★★☆</div>
+                <p style={{ fontWeight: 'bold', margin: '6px 0' }}>You scored 4 out of 5 stars</p>
+              </div>
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(255,255,255,0.5)'
+              }}>
+                <span style={{ fontSize: '28px' }}>🔒</span>
+                <span style={{ fontWeight: 'bold', fontSize: '14px', color: '#222' }}>
+                  Unpaid Attempt — Scorecard Locked
+                </span>
+              </div>
+            </div>
+          )}
 
           {totalParticipants > 0 && (
             <div style={{ 

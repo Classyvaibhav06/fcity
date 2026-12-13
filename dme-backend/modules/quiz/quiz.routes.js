@@ -291,6 +291,75 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
     
     console.log(`[WINNERS API] Fetching winners for: ${today}`);
     
+    // Optional user extraction for personal result (even outside Top 20)
+    let requestUserId = null;
+    try {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        const jwt = (await import('jsonwebtoken')).default;
+        const payload = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        if (payload?.uid) requestUserId = payload.uid;
+      }
+    } catch {
+      // Ignore invalid/expired token on public winners endpoint
+    }
+
+    const Quiz = (await import('./quiz.model.js')).default;
+    const QuizAttempt = (await import('./quizAttempt.model.js')).default;
+
+    const [quizDoc, recentQuizzes] = await Promise.all([
+      Quiz.findOne({ quizDate: today }).select('questions state').lean(),
+      Quiz.find({ state: { $in: ['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'] } })
+        .sort({ quizDate: -1 })
+        .limit(15)
+        .select('quizDate title')
+        .lean()
+    ]);
+
+    const totalQuestions = quizDoc?.questions?.length || 50;
+    const availableDates = recentQuizzes.map(q => ({ quizDate: q.quizDate, title: q.title || 'Daily Quiz' }));
+
+    let myResult = null;
+    if (requestUserId) {
+      const userAttempt = await QuizAttempt.findOne({ user: requestUserId, quizDate: today }).lean();
+      if (userAttempt) {
+        if (userAttempt.isEligible && userAttempt.counted) {
+          const allEligible = await QuizAttempt.find({
+            quizDate: today,
+            answersSaved: true,
+            isEligible: true,
+            counted: true
+          })
+            .select('user score totalTimeMs completedAt createdAt')
+            .sort({ score: -1, totalTimeMs: 1, completedAt: 1, _id: 1 })
+            .lean();
+
+          const rankIdx = allEligible.findIndex(a => a.user.toString() === requestUserId.toString());
+          const myRank = rankIdx !== -1 ? rankIdx + 1 : null;
+          const myScore = userAttempt.score || 0;
+          const myAccuracy = Math.round((myScore / totalQuestions) * 100);
+          myResult = {
+            paid: true,
+            locked: false,
+            rank: myRank,
+            inTop20: myRank !== null && myRank <= 20,
+            score: myScore,
+            totalQuestions,
+            accuracy: myAccuracy,
+            stars: QuizService.calculateStars(myScore, totalQuestions),
+            totalTimeMs: userAttempt.totalTimeMs || 0,
+            totalTimeSec: Math.floor((userAttempt.totalTimeMs || 0) / 1000)
+          };
+        } else {
+          myResult = {
+            paid: false,
+            locked: true,
+            inTop20: false
+          };
+        }
+      }
+    }
+
     const cacheKey = `winners:${today}`;
     const cached = await redis.get(cacheKey);
     if (cached) {
@@ -302,20 +371,22 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
           winners: parsed,
           quizDate: today,
           totalParticipants: parsed.length,
-          resultPublished: true
+          resultPublished: true,
+          myResult,
+          availableDates
         });
       } catch (parseError) {
         console.warn('Invalid cached data, fetching from DB');
       }
     }
     
-    // Query winners by date
+    // Query top 20 winners by date
     const query = { quizDate: today };
     const winners = await Winner.find(query)
       .populate("user", "name profileImage fullName username classGrade")
       .sort({ rank: 1 })
       .lean()
-      .limit(30);
+      .limit(20);
     
     console.log(`[WINNERS API] Found ${winners.length} winners for ${today}`);
     
@@ -326,6 +397,8 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
         quizDate: today,
         totalParticipants: 0,
         resultPublished: false,
+        myResult,
+        availableDates,
         message: `No results published for ${today}`
       });
     }
@@ -333,13 +406,16 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
     // Transform winners data
     const result = winners.map((w, idx) => {
       const userData = w.userId || w.author || w.user || {};
+      const wScore = w.score || 0;
+      const computedAccuracy = Math.round((wScore / totalQuestions) * 100);
       return {
         _id: w._id,
         rank: w.rank || (idx + 1),
-        score: w.score || 0,
+        score: wScore,
         totalTimeMs: w.totalTimeMs || 0,
         totalTimeSec: Math.floor((w.totalTimeMs || 0) / 1000),
-        accuracy: w.accuracy || (w.score > 0 ? ((w.score / 100) * 100).toFixed(2) : 0),
+        accuracy: w.accuracy ?? computedAccuracy,
+        stars: QuizService.calculateStars(wScore, totalQuestions),
         user: {
           _id: userData._id || w.userId,
           name: userData.name || userData.fullName || 'Unknown',
@@ -358,7 +434,9 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
       winners: result,
       quizDate: today,
       totalParticipants: result.length,
-      resultPublished: true
+      resultPublished: true,
+      myResult,
+      availableDates
     });
   } catch (error) {
     console.error(`[WINNERS API ERROR]: ${error.message}`);
