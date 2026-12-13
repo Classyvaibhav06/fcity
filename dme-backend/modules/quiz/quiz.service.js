@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import crypto from "crypto";
 import QuizAttempt from "./quizAttempt.model.js";
 import Quiz from "./quiz.model.js";
+import "./question.model.js";
 import Winner from "./winner.model.js";
 import QuizProgress from "./quizProgress.model.js";
 import { isUserEligible } from "../payment/payment.service.js";

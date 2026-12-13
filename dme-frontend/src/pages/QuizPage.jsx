@@ -282,10 +282,12 @@ export default function QuizPage() {
         }
       };
 
-      joinQuiz();
+      const startLiveQuiz = async () => {
+        await joinQuiz();
+        await pollCurrentQuestion();
+      };
 
-      // F1: Initial poll to get current question from server
-      pollCurrentQuestion();
+      startLiveQuiz();
       
       // F1: Poll server every 15 seconds to sync with server state
       // F2: Always respect backend timeRemaining
