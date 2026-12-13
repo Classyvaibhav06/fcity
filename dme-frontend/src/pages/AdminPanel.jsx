@@ -105,6 +105,7 @@ const AdminPanel = () => {
   // Modal states
   const [showUserModal, setShowUserModal] = useState(false);
   const [showQuizModal, setShowQuizModal] = useState(false);
+  const [quizFormKey, setQuizFormKey] = useState(0);
   const [editingUser, setEditingUser] = useState(null);
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [quizFormData, setQuizFormData] = useState({
@@ -382,18 +383,20 @@ const AdminPanel = () => {
   };
 
   // Quiz management functions
+  const getTodayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
   const openQuizForm = (quiz = null) => {
     if (quiz) {
       // Editing existing quiz
       setEditingQuiz({
         ...quiz,
-        quizDate: quiz.quizDate || new Date().toISOString().split('T')[0]
+        quizDate: quiz.quizDate || getTodayIST()
       });
       setQuizFormData({
         title: quiz.title || 'Daily Quiz',
         description: quiz.description || 'Daily 50 Question Quiz',
         classGrade: quiz.classGrade || 'ALL',
-        quizDate: quiz.quizDate || new Date().toISOString().split('T')[0]
+        quizDate: quiz.quizDate || getTodayIST()
       });
     } else {
       // New quiz
@@ -401,7 +404,7 @@ const AdminPanel = () => {
         title: 'Daily Quiz',
         description: 'Daily 50 Question Quiz',
         classGrade: 'ALL',
-        quizDate: new Date().toISOString().split('T')[0],
+        quizDate: getTodayIST(),
         questions: Array(50).fill().map(() => ({
           question: '',
           options: ['', '', '', ''],
@@ -410,6 +413,7 @@ const AdminPanel = () => {
       });
       setEditingQuiz(null);
     }
+    setQuizFormKey(prev => prev + 1);
     setShowQuizModal(true);
   };
 
@@ -435,7 +439,7 @@ const AdminPanel = () => {
       const title = formData.get('title')?.trim() || 'Daily Quiz';
       const description = formData.get('description')?.trim() || 'Daily 50 Question Quiz';
       const classGrade = formData.get('classGrade') || 'ALL';
-      const quizDate = formData.get('quizDate') || new Date().toISOString().split('T')[0];
+      const quizDate = formData.get('quizDate') || getTodayIST();
       
       if (editingQuiz) {
         // Editing existing quiz
@@ -471,15 +475,24 @@ const AdminPanel = () => {
           return;
         }
 
+        const bulkRes = await AdminAPI.post('/admin/questions/bulk', {
+          questions
+        });
+
+        const questionIds = bulkRes.data?.questionIds;
+        if (!Array.isArray(questionIds) || questionIds.length !== 50) {
+          throw new Error('Failed to create questions. Expected 50 question IDs.');
+        }
+
         await AdminAPI.post('/admin/quiz', {
           quizDate,
           title,
           description,
-          questions: questions,
-          classGrade: classGrade
+          questions: questionIds,
+          classGrade
         });
         
-        alert('✅ Quiz created successfully! Quiz will auto-start at 8:00 PM IST');
+        alert('✅ Quiz created successfully!');
       }
       
       closeQuizForm();
@@ -533,7 +546,7 @@ const AdminPanel = () => {
     }
   };
 
-  // CSV upload - now populates form instead of creating quiz
+  // CSV upload - parses CSV and populates the quiz creation modal for today
   const [uploading, setUploading] = useState(false);
   const uploadCSV = async (e) => {
     const file = e.target.files?.[0];
@@ -541,9 +554,8 @@ const AdminPanel = () => {
     
     setUploading(true);
     try {
-      // Parse CSV locally
       const text = await file.text();
-      const lines = text.split('\n').filter(line => line.trim());
+      const lines = text.split(/\r?\n/).filter(line => line.trim());
       
       if (lines.length < 51) { // header + 50 questions
         throw new Error(`CSV must contain at least 51 lines (header + 50 questions). Found: ${lines.length}`);
@@ -556,18 +568,26 @@ const AdminPanel = () => {
         if (!line) continue;
         
         const parts = line.split(',').map(p => p.trim().replace(/^"|"$/g, ''));
-        if (parts.length < 7) continue; // Now includes points
+        if (parts.length < 6) continue;
         
         const [question, optionA, optionB, optionC, optionD, correctAnswer, points] = parts;
-        const correctIndex = parseInt(correctAnswer) - 1;
-        const pointsValue = parseInt(points) || 1;
-        
-        if (isNaN(correctIndex) || correctIndex < 0 || correctIndex > 3) continue;
-        
+        if (!question || !optionA || !optionB || !optionC || !optionD || !correctAnswer) continue;
+
+        const normalizedAnswer = String(correctAnswer).trim().toUpperCase();
+        let correctIndex = -1;
+        if (['1', '2', '3', '4'].includes(normalizedAnswer)) {
+          correctIndex = parseInt(normalizedAnswer, 10) - 1;
+        } else if (['A', 'B', 'C', 'D'].includes(normalizedAnswer)) {
+          correctIndex = normalizedAnswer.charCodeAt(0) - 'A'.charCodeAt(0);
+        }
+
+        if (correctIndex < 0 || correctIndex > 3) continue;
+
+        const pointsValue = parseInt(points, 10) || 1;
         questions.push({
-          question: question || '',
-          options: [optionA || '', optionB || '', optionC || '', optionD || ''],
-          correctIndex: correctIndex,
+          question,
+          options: [optionA, optionB, optionC, optionD],
+          correctIndex,
           points: pointsValue
         });
       }
@@ -575,44 +595,17 @@ const AdminPanel = () => {
       if (questions.length !== 50) {
         throw new Error(`CSV must contain exactly 50 valid questions. Found: ${questions.length}`);
       }
-      
-      // Step 1: Create questions via bulk API
-      console.log('Creating questions via bulk API...');
-      const bulkRes = await AdminAPI.post('/admin/questions/bulk', {
-        questions: questions
+
+      setEditingQuiz(null);
+      setQuizFormData({
+        title: 'Daily Quiz',
+        description: 'Daily 50 Question Quiz',
+        classGrade: 'ALL',
+        quizDate: getTodayIST(),
+        questions
       });
-      
-      if (!bulkRes.data.questionIds || bulkRes.data.questionIds.length !== 50) {
-        throw new Error('Failed to create questions. Expected 50 question IDs.');
-      }
-      
-      const questionIds = bulkRes.data.questionIds;
-      console.log('Questions created successfully:', questionIds.length);
-      
-      // Step 2: Create quiz with question IDs
-      console.log('Creating quiz with question IDs...');
-      try {
-        await AdminAPI.post('/admin/quiz', {
-          questions: questionIds,
-          classGrade: 'ALL' // Default for now
-        });
-        alert('✅ Quiz created successfully from CSV! Questions saved and quiz set to SCHEDULED state.');
-      } catch (quizError) {
-        console.error('Quiz creation error:', quizError);
-        // Check if quiz was actually created despite the error
-        try {
-          const statusRes = await AdminAPI.get('/admin/quiz/status');
-          if (statusRes.data && statusRes.data.quizDate) {
-            alert('✅ Quiz was created successfully despite the error! Please refresh the page.');
-          } else {
-            throw quizError;
-          }
-        } catch (statusError) {
-          throw quizError; // Re-throw the original error
-        }
-      }
-      loadDashboardData();
-      
+      setQuizFormKey(prev => prev + 1);
+      setShowQuizModal(true);
     } catch (err) {
       console.error('CSV upload failed:', err);
       alert(err.message || 'CSV upload failed');
@@ -1109,31 +1102,36 @@ const doughnutOptions = {
                       </tr>
                     </thead>
                     <tbody>
-                      {quizzes.map((quiz, index) => (
+                      {quizzes.map((quiz, index) => {
+                        const quizStatus = quiz.status || quiz.state;
+                        const quizDateValue = quiz.date || quiz.quizDate;
+                        const isLiveOrEnded = quizStatus === 'LIVE' || quizStatus === 'ENDED';
+                        return (
                         <tr key={quiz.quizDate || quiz._id || index}>
                           <td>{quiz.id || quiz._id?.slice(-6) || quiz.quizDate?.slice(-6) || 'N/A'}</td>
                           <td>{quiz.title || 'Daily Quiz'}</td>
                           <td>{quiz.description || 'Daily 50 Question Quiz'}</td>
                           <td>{quiz.questions || 50}</td>
-                          <td>{quiz.date ? new Date(quiz.date).toLocaleDateString() : new Date().toLocaleDateString()}</td>
-                          <td>{quiz.status === 'LIVE' ? 'Live' : quiz.status === 'ENDED' ? 'Completed' : quiz.status === 'LOCKED' ? 'Locked' : quiz.status || 'Scheduled'}</td>
+                          <td>{quizDateValue ? new Date(quizDateValue).toLocaleDateString() : new Date().toLocaleDateString()}</td>
+                          <td>{quizStatus === 'LIVE' ? 'Live' : quizStatus === 'ENDED' ? 'Completed' : quizStatus === 'LOCKED' ? 'Locked' : quizStatus === 'PAYMENT_CLOSED' ? 'Payment Closed' : quizStatus || 'Scheduled'}</td>
                           <td>
                             <button className="action-btn edit" onClick={() => openQuizForm(quiz)}>Edit</button>
                             <button 
                               className="action-btn" 
                               onClick={() => startQuizNow(quiz)}
-                              disabled={quiz.status === 'LIVE'}
+                              disabled={isLiveOrEnded}
                               style={{ 
-                                opacity: quiz.status === 'LIVE' ? 0.5 : 1,
-                                cursor: quiz.status === 'LIVE' ? 'not-allowed' : 'pointer'
+                                opacity: isLiveOrEnded ? 0.5 : 1,
+                                cursor: isLiveOrEnded ? 'not-allowed' : 'pointer'
                               }}
                             >
-                              {quiz.status === 'LIVE' ? 'Live' : 'Start Now'}
+                              {quizStatus === 'LIVE' ? 'Live' : quizStatus === 'ENDED' ? 'Ended' : 'Start Now'}
                             </button>
                             <button className="action-btn delete" onClick={() => deleteQuiz(quiz)}>Delete</button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1480,7 +1478,7 @@ const doughnutOptions = {
               <strong>⚠️ Important:</strong> Quiz must have exactly 50 MCQ questions. Quiz will auto-start at 8:00 PM IST.
               Questions will be locked at 7:50 PM IST.
             </p>
-            <form onSubmit={handleQuizSubmit} style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+            <form key={quizFormKey} onSubmit={handleQuizSubmit} style={{ maxHeight: '70vh', overflowY: 'auto' }}>
               {/* Quiz Settings */}
               <div style={{ 
                 marginBottom: '20px', 
