@@ -248,20 +248,10 @@ export async function createOrder(userId, { parentalConsent } = {}) {
     throw new Error('Parental consent is required for users under 18');
   }
 
-  // Before allowing any kind of entry (credit or paid), enforce cutoff and quiz state
-  const now = new Date();
-  const istNow = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Kolkata"}));
-  const cutoff = new Date(istNow);
-  cutoff.setHours(19, 55, 0, 0);
-
-  if (istNow >= cutoff) {
-    throw new Error("Payment cutoff time has passed. Quiz entries are no longer accepted.");
-  }
-
-  // Quiz must exist and still be accepting entries (LOCKED state only)
+  // Quiz must exist and be accepting entries (SCHEDULED or LOCKED)
   const Quiz = (await import('../quiz/quiz.model.js')).default;
   const quiz = await Quiz.findOne({ quizDate });
-  if (!quiz || quiz.state !== 'LOCKED') {
+  if (!quiz || !['SCHEDULED', 'LOCKED'].includes(quiz.state)) {
     throw new Error('Entries are not being accepted at this time');
   }
 
@@ -396,20 +386,6 @@ export async function confirmPaymentWebhook({ orderId, paymentId, amount, status
 
   if (payment.status === "SUCCESS") {
     console.log(`Payment ${orderId} already processed - ignoring duplicate webhook`);
-    return;
-  }
-
-  // Validate payment time: if created_at > today 19:55 IST, mark as late and do not grant eligibility
-  const paymentDate = new Date(createdAt * 1000); // Razorpay timestamp is in seconds
-  const istPaymentDate = new Date(paymentDate.toLocaleString("en-US", {timeZone: "Asia/Kolkata"}));
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const cutoff = new Date(today + 'T19:55:00');
-
-  if (istPaymentDate > cutoff) {
-    console.log(`Payment ${orderId} is late (${istPaymentDate.toISOString()}) - marking as LATE, no eligibility granted`);
-    payment.status = "LATE";
-    payment.razorpayPaymentId = paymentId;
-    await payment.save();
     return;
   }
 
