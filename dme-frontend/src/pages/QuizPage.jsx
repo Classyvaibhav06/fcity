@@ -57,8 +57,14 @@ export default function QuizPage() {
       }
     } catch (error) {
       if (error.response?.status === 404) {
-        // 404 can mean "Quiz not live" (LOCKED state) as well as "ended".
-        // Keep the authoritative state from /quiz/status instead of forcing ENDED.
+        try {
+          const statusRes = await API.get('/quiz/status');
+          if (statusRes.data?.state) {
+            setQuizState(statusRes.data.state);
+          }
+        } catch {
+          // ignore status refresh failure
+        }
       } else if (error.response?.status !== 401 && error.response?.status !== 429) {
         // Don't log 401 or 429 errors - they're handled elsewhere
       }
@@ -460,7 +466,16 @@ export default function QuizPage() {
     );
   }
 
-  if (quizState === 'ENDED' || quizState === 'RESULT_PUBLISHED') {
+  useEffect(() => {
+    if (['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'].includes(quizState)) {
+      const redirectTimer = setTimeout(() => {
+        navigate('/quiz-analytics', { replace: true });
+      }, 1500);
+      return () => clearTimeout(redirectTimer);
+    }
+  }, [quizState, navigate]);
+
+  if (['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'].includes(quizState)) {
     return (
       <div className="quiz-container">
         <div className="quiz-wrapper">
@@ -468,14 +483,14 @@ export default function QuizPage() {
             <div className="quiz-completion-icon">🎉</div>
             <div className="quiz-completion-title">Quiz Completed!</div>
             <div className="quiz-completion-message">
-              The quiz has ended. Check out the winners and your performance.
+              Redirecting to your scorecard...
             </div>
             <div className="quiz-action-buttons">
-              <button className="quiz-btn-primary" onClick={() => navigate('/winners')}>
-                View Winners
+              <button className="quiz-btn-primary" onClick={() => navigate('/quiz-analytics')}>
+                View My Scorecard
               </button>
-              <button className="quiz-btn-secondary" onClick={() => navigate('/')}>
-                Go Home
+              <button className="quiz-btn-secondary" onClick={() => navigate('/winners')}>
+                View Winners
               </button>
             </div>
           </div>
