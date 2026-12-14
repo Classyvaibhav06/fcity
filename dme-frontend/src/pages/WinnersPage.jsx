@@ -642,13 +642,6 @@ export default function WinnersPage() {
           {winner.rank === 2 && <span className="badge silver">WINNER</span>}
           {winner.rank === 3 && <span className="badge bronze">WINNER</span>}
         </div>
-        
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '14px', color: '#6c757d' }}>
-          <span>{t('score')}: <strong>{winner.score}</strong></span>
-          <span>Correct: <strong>{winner.correctAnswers ?? winner.score ?? 0}/{winner.totalQuestions ?? 50}</strong></span>
-          <span>{t('accuracy')}: <strong>{winner.accuracy}%</strong></span>
-          <span>{t('time')}: <strong>{Math.floor((winner.timeSpent ?? winner.totalTimeSec ?? 0) / 60)}m {(winner.timeSpent ?? winner.totalTimeSec ?? 0) % 60}s</strong></span>
-        </div>
       </div>
     </motion.div>
   ))}

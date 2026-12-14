@@ -377,7 +377,7 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
       }
     }
 
-    const cacheKey = `winners:${today}`;
+    const cacheKey = `winners:v2:${today}`;
     const cached = await redis.get(cacheKey);
     if (cached) {
       try {
@@ -420,19 +420,12 @@ router.get("/winners", quizListRateLimit, async (req, res) => {
       });
     }
     
-    // Transform winners data
+    // Transform winners data (public leaderboard shows ranking only, no scores/accuracy/time)
     const result = winners.map((w, idx) => {
       const userData = w.userId || w.author || w.user || {};
-      const wScore = w.score || 0;
-      const computedAccuracy = Math.round((wScore / totalQuestions) * 100);
       return {
         _id: w._id,
         rank: w.rank || (idx + 1),
-        score: wScore,
-        totalTimeMs: w.totalTimeMs || 0,
-        totalTimeSec: Math.floor((w.totalTimeMs || 0) / 1000),
-        accuracy: w.accuracy ?? computedAccuracy,
-        stars: QuizService.calculateStars(wScore, totalQuestions),
         user: {
           _id: userData._id || w.userId,
           name: userData.name || userData.fullName || 'Unknown',
