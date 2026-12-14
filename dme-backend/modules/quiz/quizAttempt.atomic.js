@@ -50,7 +50,7 @@ export async function createQuizAttemptAtomic(userId, quizDate, deviceInfo = {})
   };
 
   const deviceHash = crypto.createHash('sha256')
-    .update(`${deviceInfo.deviceId || ''}:${deviceInfo.deviceFingerprint || ''}:${deviceInfo.ipAddress || ''}`)
+    .update(`${deviceInfo.deviceId || ''}:${deviceInfo.deviceFingerprint || ''}`)
     .digest('hex');
 
   const userIdStr = userId.toString();
@@ -114,7 +114,7 @@ async function handleExistingAttempt(existing, deviceInfo, userId, quizDate) {
   }
   if (existing.lockedDeviceHash) {
     const currentDeviceHash = crypto.createHash('sha256')
-      .update(`${deviceInfo.deviceId || ''}:${deviceInfo.deviceFingerprint || ''}:${deviceInfo.ipAddress || ''}`)
+      .update(`${deviceInfo.deviceId || ''}:${deviceInfo.deviceFingerprint || ''}`)
       .digest('hex');
     if (existing.lockedDeviceHash !== currentDeviceHash) {
       await ObservabilityService.recordAntiCheatEvent(userId, quizDate, 'device_mismatch_on_resume', {});

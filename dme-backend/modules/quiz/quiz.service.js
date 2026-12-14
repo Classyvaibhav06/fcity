@@ -1377,7 +1377,7 @@ export async function submitAnswer(userId, questionId, selectedOptionIndex, devi
 
   // A4: Prevent multi-device/multi-tab abuse - validate locked device
   const currentDeviceHash = crypto.createHash('sha256')
-    .update(`${deviceInfo.deviceId || ''}:${deviceInfo.deviceFingerprint || ''}:${deviceInfo.ipAddress || ''}`)
+    .update(`${deviceInfo.deviceId || ''}:${deviceInfo.deviceFingerprint || ''}`)
     .digest('hex');
   
   if (attempt.lockedDeviceHash && attempt.lockedDeviceHash !== currentDeviceHash) {

@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import API from "../utils/api";
-// import { showAlert } from "../context/AlertContext";
+import { showAlert } from "../context/AlertContext";
 import { socket } from "../socket";
 import './QuizPage.css';
 
@@ -369,15 +369,24 @@ export default function QuizPage() {
         // Don't clear selection - show user their locked answer
       }
     } catch (error) {
-      // Even on error, keep answer locked to prevent retries
-      // Only show error message
-      const errorMsg = error?.response?.data?.error || error?.response?.data?.message || error.message;
-      if (errorMsg.includes('Too many requests')) {
-        // showAlert('Please wait before submitting again.', 'warning');
+      const errorMsg = error?.response?.data?.error || error?.response?.data?.message || error.message || 'Failed to submit answer';
+      const isAlreadyAnswered = /already\s*answered/i.test(errorMsg);
+
+      if (isAlreadyAnswered) {
+        showAlert(errorMsg, 'warning');
       } else {
-        // showAlert('Failed to submit answer: ' + errorMsg, 'danger');
+        if (errorMsg.includes('Too many requests')) {
+          showAlert('Please wait before submitting again.', 'warning');
+        } else {
+          showAlert(`Failed to submit answer: ${errorMsg}`, 'danger');
+        }
+        // Unlock so the user can retry if the error wasn't an already-answered lock
+        answerLockedRef.current = false;
+        setAnswerLocked(false);
+        setSelectedAnswer(null);
+        setAnsweredQuestionId(null);
+        setDisabled(false);
       }
-      // Answer remains locked - cannot retry
     }
   };
 
