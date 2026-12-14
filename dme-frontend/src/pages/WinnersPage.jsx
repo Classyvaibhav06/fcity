@@ -22,7 +22,8 @@ export default function WinnersPage() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [error, setError] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(date || new Date().toISOString().split('T')[0]);
+  const getTodayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [selectedDate, setSelectedDate] = useState(date || getTodayIST());
   const [totalParticipants, setTotalParticipants] = useState(0);
   const [quizDate, setQuizDate] = useState(null);
   const [resultPublished, setResultPublished] = useState(false);
@@ -73,7 +74,7 @@ export default function WinnersPage() {
   useEffect(() => {
     loadWinners(selectedDate);
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = getTodayIST();
     if (selectedDate !== today) return;
 
     const timeout = setTimeout(() => {
@@ -311,7 +312,7 @@ export default function WinnersPage() {
               type="date"
               value={selectedDate}
               onChange={handleDateChange}
-              max={new Date().toISOString().split('T')[0]}
+              max={getTodayIST()}
               style={{
                 padding: '8px',
                 borderRadius: '5px',
@@ -444,7 +445,7 @@ export default function WinnersPage() {
           <div style={{ textAlign: 'center', padding: '40px' }}>
             <h3>⏳ Yet Results Not Published...</h3>
             <p>Results For {formatDate(quizDate)} Will Be Available After The Quiz Ends.</p>
-            {selectedDate === new Date().toISOString().split('T')[0] && (
+            {selectedDate === getTodayIST() && (
               <p style={{ color: '#666', fontSize: '14px' }}>Automatic Refreshing Please wait...</p>
             )}
             <p>Select From A Different Date Or Wait For The Results.</p>

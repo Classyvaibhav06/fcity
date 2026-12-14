@@ -22,10 +22,13 @@ export function isRedisHealthy() {
 
 export async function redisWithCircuitBreaker(operation, fallback = null) {
   if (!isRedisHealthy()) return fallback;
+  let timeoutId;
   try {
     const result = await Promise.race([
       operation(),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('Redis timeout')), 2000))
+      new Promise((_, rej) => {
+        timeoutId = setTimeout(() => rej(new Error('Redis timeout')), 2000);
+      })
     ]);
     if (circuitState === 'HALF_OPEN') circuitState = 'CLOSED';
     failureCount = 0;
@@ -36,6 +39,8 @@ export async function redisWithCircuitBreaker(operation, fallback = null) {
     if (failureCount >= FAILURE_THRESHOLD) circuitState = 'OPEN';
     console.warn('Redis circuit breaker:', err.message, 'fallback to', fallback !== null ? 'default' : 'null');
     return fallback;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 

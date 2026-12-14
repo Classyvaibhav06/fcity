@@ -85,8 +85,20 @@ router.get("/profile", authRequired, async (req, res) => {
 });
 
 // Admin logout
-router.post("/logout", authRequired, (req, res) => {
-  // Client-side logout (token removed from localStorage)
+router.post("/logout", authRequired, async (req, res) => {
+  try {
+    const redisClient = (await import('../../config/redis.js')).default;
+    if (redisClient && req.user?._id) {
+      await redisClient.del(`refresh:${req.user._id}`);
+    }
+  } catch (err) {
+    console.warn('Admin logout redis cleanup failed:', err.message);
+  }
+
+  const isProduction = process.env.NODE_ENV === "production";
+  res.clearCookie("accessToken", { httpOnly: true, secure: isProduction, sameSite: "Strict" });
+  res.clearCookie("refreshToken", { httpOnly: true, secure: isProduction, sameSite: "Strict" });
+
   res.json({ success: true, message: 'Logged out successfully' });
 });
 

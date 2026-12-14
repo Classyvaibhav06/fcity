@@ -26,7 +26,7 @@ class ErrorBoundary extends React.Component {
           }}
         >
           <h2>⚠ Something went wrong.</h2>
-          <p>{this.state.error?.message || "An unexpected error occurred."}</p>
+          <p>An unexpected error occurred. Please try reloading the page.</p>
           <button
             style={{
               marginTop: "1rem",

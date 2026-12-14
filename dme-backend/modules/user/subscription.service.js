@@ -27,6 +27,20 @@ export async function createSubscription(userId, tier, paymentId) {
       throw new Error('Invalid subscription tier');
     }
 
+    if (tier !== 'FREE') {
+      if (!paymentId) {
+        throw new Error('Verified payment is required to activate a paid subscription');
+      }
+      const verifiedPayment = await Payment.findOne({
+        _id: paymentId,
+        user: userId,
+        status: 'SUCCESS'
+      });
+      if (!verifiedPayment) {
+        throw new Error('Payment not verified or not found');
+      }
+    }
+
     // Calculate expiration (30 days from now)
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);

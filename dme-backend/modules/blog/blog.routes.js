@@ -31,6 +31,14 @@ router.post("/", authRequired, writeRateLimit, upload.single("pdf"), validate(bl
 
     // Handle PDF upload to Cloudinary
     if (req.file) {
+      // Verify PDF magic bytes (%PDF-) server-side in addition to MIME type
+      if (!req.file.buffer || req.file.buffer.length < 5 || req.file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+        return res.status(400).json({ message: 'Invalid PDF file signature' });
+      }
+      if (req.file.size > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: 'PDF size cannot exceed 10MB' });
+      }
+
       const { checkAndConsumePdfUpload } = await import("../payment/pdfAccess.service.js");
       const access = await checkAndConsumePdfUpload(req.user._id);
 
@@ -78,11 +86,14 @@ router.get("/", blogListRateLimit, async (req, res) => {
       // Return all approved blogs without pagination
       const blogs = await BlogService.getAllApprovedBlogs();
       
-      // Add 'liked' status for current user if authenticated
-      const enrichedBlogs = blogs.map(blog => ({
-        ...blog.toObject(),
-        liked: req.user && blog.likes && blog.likes.some(likeId => likeId.toString() === req.user._id.toString())
-      }));
+      // Add 'liked' status for current user if authenticated (handle both Mongoose docs and cached plain objects)
+      const enrichedBlogs = blogs.map(blog => {
+        const plain = typeof blog.toObject === 'function' ? blog.toObject() : blog;
+        return {
+          ...plain,
+          liked: !!(req.user && plain.likes && plain.likes.some(likeId => likeId.toString() === req.user._id.toString()))
+        };
+      });
       
       res.json({
         blogs: enrichedBlogs,
@@ -102,11 +113,14 @@ router.get("/", blogListRateLimit, async (req, res) => {
       const totalBlogs = await BlogService.getApprovedBlogsCount();
       const totalPages = Math.ceil(totalBlogs / limit);
 
-      // Add 'liked' status for current user if authenticated
-      const enrichedBlogs = blogs.map(blog => ({
-        ...blog.toObject(),
-        liked: req.user && blog.likes && blog.likes.some(likeId => likeId.toString() === req.user._id.toString())
-      }));
+      // Add 'liked' status for current user if authenticated (handle both Mongoose docs and cached plain objects)
+      const enrichedBlogs = blogs.map(blog => {
+        const plain = typeof blog.toObject === 'function' ? blog.toObject() : blog;
+        return {
+          ...plain,
+          liked: !!(req.user && plain.likes && plain.likes.some(likeId => likeId.toString() === req.user._id.toString()))
+        };
+      });
 
       res.json({
         blogs: enrichedBlogs,
@@ -294,16 +308,26 @@ router.get("/user/:userId", async (req, res) => {
       .select("_id quizDate score correctAnswers totalQuestions rank timeSpent")
       .lean();
 
+    // Only show APPROVED blogs publicly (unless viewing own profile or admin)
+    const isSelfOrAdmin = req.user && (
+      req.user._id.toString() === req.params.userId.toString() ||
+      ['ADMIN', 'CONTENT_ADMIN', 'SUPER_ADMIN'].includes(req.user.role)
+    );
+    const approvedOnly = !isSelfOrAdmin;
+
     // Fetch user's blogs
-    const blogs = await BlogService.getUserBlogs(req.params.userId, limit, skip);
-    const totalBlogs = await BlogService.getUserBlogsCount(req.params.userId);
+    const blogs = await BlogService.getUserBlogs(req.params.userId, limit, skip, approvedOnly);
+    const totalBlogs = await BlogService.getUserBlogsCount(req.params.userId, approvedOnly);
     const totalPages = Math.ceil(totalBlogs / limit);
 
     // Add 'liked' status for current user if authenticated
-    const enrichedBlogs = blogs.map(blog => ({
-      ...blog.toObject(),
-      liked: req.user && blog.likes && blog.likes.some(likeId => likeId.toString() === req.user._id.toString())
-    }));
+    const enrichedBlogs = blogs.map(blog => {
+      const plain = typeof blog.toObject === 'function' ? blog.toObject() : blog;
+      return {
+        ...plain,
+        liked: !!(req.user && plain.likes && plain.likes.some(likeId => likeId.toString() === req.user._id.toString()))
+      };
+    });
 
     // Send blogs + quizzes together
     res.json({

@@ -12,7 +12,6 @@ import { socket } from "../socket";
 import "../styles/global.css";
 import AnimatedContent from "../components/AnimatedContent";
 import { requestNotificationPermission, showQuizReadyNotification, showQuizStartedNotification } from "../utils/notifications";
-import { io } from "socket.io-client";
 
 export default function LandingPage() {
   const { user } = useContext(AuthContext);
@@ -143,7 +142,7 @@ export default function LandingPage() {
     return () => clearInterval(interval);
   }, [user]);
 
-  // Setup notifications and socket connection
+  // Setup notifications on shared socket connection
   useEffect(() => {
     requestNotificationPermission();
 
@@ -151,59 +150,28 @@ export default function LandingPage() {
       return;
     }
 
-    const getSocketBase = () => {
-      if (import.meta.env.VITE_API_URL) {
-        return import.meta.env.VITE_API_URL.replace(/\/api$/, "");
-      }
-      const hostname = window.location.hostname;
-      const protocol = window.location.protocol;
-      const port = window.location.port;
-      if (hostname === "localhost" || hostname === "127.0.0.1") {
-        return "http://localhost:5000";
-      }
-      return `${protocol}//${hostname}${port && port !== '80' && port !== '443' && port !== '3000' ? ':' + port : ''}`;
-    };
-    const apiUrl = getSocketBase();
-    const socket = io(apiUrl, {
-      auth: {
-        token: localStorage.getItem('token')
-      },
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: 5
-    });
+    if (!socket.connected) {
+      socket.connect();
+    }
 
-    socket.on('quiz-ready', (data) => {
-      console.log('🔔 Quiz ready event received:', data);
+    const onQuizReady = (data) => {
       setQuizReady(true);
       setReadyMessage(data.message || 'Quiz starting in 1 minute! Join now!');
       showQuizReadyNotification(data);
-    });
+    };
 
-    socket.on('quiz-started', (data) => {
-      console.log('🎯 Quiz started event received:', data);
+    const onQuizStarted = (data) => {
       setQuizReady(false);
       setReadyMessage('');
       showQuizStartedNotification(data);
-    });
+    };
 
-    socket.on('connect_error', (error) => {
-      console.warn('Socket connection error (non-critical):', error.message);
-    });
-
-    socket.on('connect', () => {
-      console.log('✅ Socket connected successfully');
-    });
-
-    socket.on('disconnect', (reason) => {
-      console.log('Socket disconnected:', reason);
-    });
+    socket.on('quiz-ready', onQuizReady);
+    socket.on('quiz-started', onQuizStarted);
 
     return () => {
-      if (socket.connected) {
-        socket.disconnect();
-      }
+      socket.off('quiz-ready', onQuizReady);
+      socket.off('quiz-started', onQuizStarted);
     };
   }, [user]);
 

@@ -3,6 +3,18 @@ import Report from './report.model.js';
 import Block from './block.model.js';
 
 export async function createReport(reporterId, { blogId, reportedUserId, reason, description }) {
+  if (blogId) {
+    const Blog = (await import('../blog/blog.model.js')).default;
+    const blog = await Blog.findById(blogId).select('author').lean();
+    if (!blog) {
+      throw new Error('Reported blog not found');
+    }
+    if (reportedUserId && String(blog.author) !== String(reportedUserId)) {
+      throw new Error('Reported user does not own this blog');
+    }
+    reportedUserId = reportedUserId || blog.author;
+  }
+
   // Check if user already reported this blog
   const existingReport = await Report.findOne({
     reporter: reporterId,
@@ -38,8 +50,8 @@ export async function checkBlockStatus(blockerId, blockedId) {
 }
 
 export async function blockUser(blockerId, blockedId) {
-  // Prevent self-blocking
-  if (blockerId === blockedId) {
+  // Prevent self-blocking (normalize ObjectId/string comparison)
+  if (String(blockerId) === String(blockedId)) {
     throw new Error('Cannot block yourself');
   }
 

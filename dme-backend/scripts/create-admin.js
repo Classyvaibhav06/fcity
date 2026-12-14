@@ -37,9 +37,14 @@ async function createAdmin() {
     await mongoose.connect(mongoUri);
     console.log('📦 Connected to MongoDB');
 
-    const phone = '9999999999';
-    const password = '@bnn1niSE';  // From .env ADMIN_PASSWORD
-    const name = 'Admin User';
+    const phone = process.env.ADMIN_PHONE;
+    const password = process.env.ADMIN_PASSWORD;
+    const name = process.env.ADMIN_NAME || 'Admin User';
+
+    if (!phone || !password) {
+      console.error('❌ ADMIN_PHONE and ADMIN_PASSWORD environment variables are required.');
+      process.exit(1);
+    }
 
     // Find the existing admin user in the database
     const existing = await User.findOne({ phone });

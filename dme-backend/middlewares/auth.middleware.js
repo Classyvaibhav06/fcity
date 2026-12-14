@@ -4,22 +4,12 @@ export function roleRequired(roles) {
       return res.status(401).json({ message: "Auth required" });
     }
 
-    const roleHierarchy = {
-      'SUPER_ADMIN': 3,
-      'QUIZ_ADMIN': 2,
-      'CONTENT_ADMIN': 2,
-      'ADMIN': 2,
-      'USER': 1
-    };
-
-    const userRoleLevel = roleHierarchy[req.user.role] || 0;
-    const requiredRoleLevel = Math.max(...roles.map(role => roleHierarchy[role] || 0));
-
-    if (userRoleLevel < requiredRoleLevel) {
-      return res.status(403).json({ message: "Insufficient permissions" });
+    const allowedRoles = Array.isArray(roles) ? roles : [roles];
+    if (req.user.role === 'SUPER_ADMIN' || allowedRoles.includes(req.user.role)) {
+      return next();
     }
 
-    next();
+    return res.status(403).json({ message: "Insufficient permissions" });
   };
 }
 // middlewares/auth.middleware.js

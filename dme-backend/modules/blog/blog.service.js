@@ -112,7 +112,7 @@ export async function getApprovedBlogs(limit = 20, skip = 0) {
 
   // Fetch from database
   const blogs = await Blog.find({ status: "APPROVED" })
-    .populate("author", "name fullName username profileImage phone email")
+    .populate("author", "name fullName username profileImage")
     .sort({ createdAt: -1 })
     .limit(limit)
     .skip(skip);
@@ -134,7 +134,7 @@ export async function getApprovedBlogsCount() {
 export async function getAllApprovedBlogs() {
   // Fetch all approved blogs without pagination
   const blogs = await Blog.find({ status: "APPROVED" })
-    .populate("author", "name fullName username profileImage phone email")
+    .populate("author", "name fullName username profileImage")
     .sort({ createdAt: -1 });
 
   return blogs;
@@ -143,7 +143,7 @@ export async function getAllApprovedBlogs() {
 export async function getBlogById(blogId, userId = null, isAdmin = false, isEligible = false) {
   // Enforce admin approval at DB query level for non-admin users
   const query = isAdmin ? { _id: blogId } : { _id: blogId, status: "APPROVED" };
-  const blog = await Blog.findOne(query).populate("author", "name fullName username profileImage phone email");
+  const blog = await Blog.findOne(query).populate("author", "name fullName username profileImage");
   if (!blog) throw new Error("Blog not found");
 
   // Check visibility restrictions for non-admin users
@@ -172,13 +172,7 @@ export async function getBlogById(blogId, userId = null, isAdmin = false, isElig
     }
   }
 
-  // Generate signed URL for PDF if exists
-  if (blog.pdfUrl) {
-    // blog.pdfUrl now contains the Cloudinary public_id
-    blog._doc.signedPdfUrl = generateSignedPdfUrl(blog.pdfUrl, 60); // 1 hour expiration
-  }
-
-  // Check if user has liked this blog
+  // Check if user has liked this blog (signed PDF URLs are issued only via /:blogId/pdf after entitlement check)
   if (userId) {
     const userLike = await BlogLike.findOne({ user: userId, blog: blogId });
     blog._doc.liked = !!userLike;
@@ -203,32 +197,37 @@ export async function likeBlog(blogId, userId, isEligible = false) {
   const existingLike = await BlogLike.findOne({ user: userId, blog: blogId });
 
   if (existingLike) {
-    // Unlike: remove the like
+    // Unlike: remove the like and atomically decrement likesCount
     await BlogLike.deleteOne({ _id: existingLike._id });
-    blog.likesCount = Math.max(0, blog.likesCount - 1);
-    await blog.save();
-    return { liked: false, likesCount: blog.likesCount };
+    const updated = await Blog.findByIdAndUpdate(
+      blogId,
+      [{ $set: { likesCount: { $max: [0, { $subtract: [{ $ifNull: ["$likesCount", 0] }, 1] }] } } }],
+      { new: true }
+    );
+    return { liked: false, likesCount: updated?.likesCount ?? 0 };
   } else {
-    // Like: add new like
+    // Like: add new like and atomically increment likesCount
     const newLike = new BlogLike({ user: userId, blog: blogId });
     await newLike.save();
-    blog.likesCount += 1;
-    await blog.save();
-    return { liked: true, likesCount: blog.likesCount };
+    const updated = await Blog.findByIdAndUpdate(
+      blogId,
+      { $inc: { likesCount: 1 } },
+      { new: true }
+    );
+    return { liked: true, likesCount: updated?.likesCount ?? 1 };
   }
 }
 
 export async function trackBlogView(blogId, userId) {
-  const blog = await Blog.findById(blogId);
-  if (!blog) throw new Error("Blog not found");
+  const updated = await Blog.findByIdAndUpdate(
+    blogId,
+    { $inc: { viewsCount: 1 } },
+    { new: true }
+  );
+  if (!updated) throw new Error("Blog not found");
 
-  // Increment view count
-  blog.viewsCount = (blog.viewsCount || 0) + 1;
-
-  await blog.save();
-
-  return { 
-    viewsCount: blog.viewsCount
+  return {
+    viewsCount: updated.viewsCount
   };
 }
 
@@ -240,19 +239,22 @@ export async function updateBlogStatus(blogId, status, adminId) {
   blog.status = status;
   await blog.save();
 
-  // Audit logging for admin actions
-  auditLog('UPDATE_BLOG_STATUS', adminId, {
-    blogId,
-    oldStatus,
-    newStatus: status,
-    authorId: blog.author
-  });
+  // Audit logging for admin actions (non-fatal if audit write fails)
+  try {
+    await logAdminAction(adminId, 'UPDATE_BLOG_STATUS', 'BLOG', blogId, {
+      oldStatus,
+      newStatus: status,
+      authorId: blog.author
+    });
+  } catch (auditErr) {
+    console.warn('Admin audit log failed for blog status update:', auditErr.message);
+  }
 
   return blog;
 }
 
 export async function getPendingBlogs() {
-  return await Blog.find({ status: "PENDING" }).populate("author", "name fullName username profileImage phone email");
+  return await Blog.find({ status: "PENDING" }).populate("author", "name fullName username profileImage");
 }
 
 export async function deleteBlog(blogId, userId) {
@@ -261,10 +263,9 @@ export async function deleteBlog(blogId, userId) {
   console.log('Found blog:', blog);
   if (!blog) throw new Error("Blog not found or not authorized");
 
-  // Delete from Cloudinary if pdf
+  // Delete from Cloudinary if pdf (stored public_id is already in blog-pdfs/...)
   if (blog.pdfUrl) {
-    const filename = blog.pdfUrl.split('/').pop().split('.')[0];
-    const publicId = `blogs/${filename}`;
+    const publicId = blog.pdfUrl.includes('/') ? blog.pdfUrl : `blog-pdfs/${blog.pdfUrl}`;
     await cloudinary.uploader.destroy(publicId, { resource_type: "raw" });
   }
 
@@ -272,20 +273,22 @@ export async function deleteBlog(blogId, userId) {
   return { success: true };
 }
 
-export async function getUserBlogs(userId, limit = null, skip = 0) {
-  const query = Blog.find({ author: userId }).populate("author", "name fullName username profileImage phone email").sort({ createdAt: -1 });
+export async function getUserBlogs(userId, limit = null, skip = 0, approvedOnly = false) {
+  const filter = approvedOnly ? { author: userId, status: "APPROVED" } : { author: userId };
+  const query = Blog.find(filter).populate("author", "name fullName username profileImage").sort({ createdAt: -1 });
   if (limit) {
     query.limit(limit).skip(skip);
   }
   return await query;
 }
 
-export async function getUserBlogsCount(userId) {
-  return await Blog.countDocuments({ author: userId });
+export async function getUserBlogsCount(userId, approvedOnly = false) {
+  const filter = approvedOnly ? { author: userId, status: "APPROVED" } : { author: userId };
+  return await Blog.countDocuments(filter);
 }
 
 export async function getUserById(userId) {
-  return await User.findById(userId).select('-passwordHash');
+  return await User.findById(userId).select('name fullName username profileImage createdAt');
 }
 
 export async function getPendingBlogsCount() {

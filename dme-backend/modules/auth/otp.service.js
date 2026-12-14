@@ -26,7 +26,7 @@ export async function generateOtp(key, purpose, contact, mode = 'SMS') {
     throw new Error("OTP request limit exceeded. Please try again later.");
   }
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  const otp = crypto.randomInt(100000, 1000000).toString();
 
   const otpData = {
     contact,
@@ -37,7 +37,6 @@ export async function generateOtp(key, purpose, contact, mode = 'SMS') {
     expiresAt: Date.now() + OTP_TTL,
     consumed: false
   };
-  console.log('Storing OTP data for key:', key, 'Data:', otpData);
 
   await redis.set(
     key,
@@ -65,7 +64,6 @@ export async function generateOtp(key, purpose, contact, mode = 'SMS') {
 
 export async function verifyOtp(key, otp, expectedPurpose) {
   const data = await redis.get(key);
-  console.log('Retrieved OTP data for key:', key, 'Data:', data);
   if (!data) throw new Error("OTP expired or invalid");
 
   // Handle both parsed and string data

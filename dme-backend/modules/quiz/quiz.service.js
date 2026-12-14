@@ -648,8 +648,12 @@ export async function calculateAndPersistWinners(quizDate, options = {}) {
 export async function finalizeWinners(quizDate) {
   const startTime = Date.now();
 
-  // B3: Redis fencing to prevent double finalization (idempotency)
-  const token = await redisClient.incr(`quiz:${quizDate}:finalize`);
+  // B3: Expiring Redis lock to prevent double finalization without permanent deadlock
+  const finalizeLockKey = `quiz:${quizDate}:finalize`;
+  const token = await redisClient.incr(finalizeLockKey);
+  if (token === 1 && typeof redisClient.expire === 'function') {
+    await redisClient.expire(finalizeLockKey, 300); // 5-minute TTL
+  }
   if (token !== 1) {
     console.log(`Finalize already running for ${quizDate}, token: ${token}`);
     await ObservabilityService.recordRedisFencingFailure(quizDate, 'finalize');
@@ -775,6 +779,10 @@ export async function finalizeWinners(quizDate) {
 
     console.error('Error finalizing winners:', error);
     throw error;
+  } finally {
+    try {
+      await redisClient.del(`quiz:${quizDate}:finalize`);
+    } catch {}
   }
 }
 

@@ -7,7 +7,23 @@ import Quiz from "./quiz.model.js";
 // ===============================
 // Recover quiz state on server start
 // ===============================
+let isRecovering = false;
+
+function getISTHourMinute(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(date);
+  const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
+  const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
+  return { hour, minute };
+}
+
 export async function recoverQuizState() {
+  if (isRecovering) return;
+  isRecovering = true;
   try {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     const quiz = await Quiz.findOne({ quizDate: today });
@@ -17,9 +33,7 @@ export async function recoverQuizState() {
       return;
     }
 
-    const now = new Date();
-    const hour = now.getHours();
-    const minute = now.getMinutes();
+    const { hour, minute } = getISTHourMinute();
 
     // Quiz should have ended but still LIVE
     if (quiz.state === "LIVE" && (hour > 20 || (hour === 20 && minute >= 30))) {
@@ -51,6 +65,8 @@ export async function recoverQuizState() {
     }
   } catch (err) {
     console.error("[QUIZ] Error during crash recovery:", err);
+  } finally {
+    isRecovering = false;
   }
 }
 

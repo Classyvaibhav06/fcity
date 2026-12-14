@@ -9,6 +9,15 @@ const transporter = nodemailer.createTransport({
   }
 });
 
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export async function sendEmailOTP(email, otp) {
   try {
     const mailOptions = {
@@ -19,7 +28,7 @@ export async function sendEmailOTP(email, otp) {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h2>OTP Verification</h2>
           <p>Your OTP for Daily Mind Education is:</p>
-          <h1 style="color: #007bff; font-size: 32px; letter-spacing: 5px;">${otp}</h1>
+          <h1 style="color: #007bff; font-size: 32px; letter-spacing: 5px;">${escapeHtml(otp)}</h1>
           <p>This OTP will expire in 3 minutes.</p>
           <p>If you didn't request this, please ignore this email.</p>
         </div>
@@ -43,7 +52,7 @@ export async function sendNotificationEmail(email, subject, message) {
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h2>Daily Mind Education</h2>
-          <p>${message}</p>
+          <p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>
         </div>
       `
     };
@@ -65,8 +74,8 @@ export async function sendPaymentSuccessEmail(email, userName, quizDate, amount)
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; padding: 20px;">
           <h2 style="color: #28a745;">Payment Successful! 🎉</h2>
-          <p>Dear ${userName},</p>
-          <p>Your payment of ₹${amount} for the quiz on ${quizDate} has been successfully processed.</p>
+          <p>Dear ${escapeHtml(userName)},</p>
+          <p>Your payment of ₹${escapeHtml(amount)} for the quiz on ${escapeHtml(quizDate)} has been successfully processed.</p>
           <p>You are now eligible to participate in today's quiz at 8:00 PM IST.</p>
           <div style="background: #f8f9fa; padding: 15px; margin: 20px 0; border-radius: 5px;">
             <strong>Quiz Details:</strong><br>

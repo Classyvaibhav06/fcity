@@ -34,9 +34,11 @@ export function rateLimit(windowMs = DEFAULT_WINDOW_MS, maxRequests = DEFAULT_MA
     try {
       const ip = req.ip || req.connection?.remoteAddress || 'anonymous';
       const userId = req.user?._id?.toString() || 'anon';
+      const identifier = `${ip}:${userId}`;
       const deviceHash = getDeviceHash(req);
       const endpoint = req.originalUrl.split('?')[0];
       const rateKey = `${keyPrefix}:${ip}:${userId}:${deviceHash.slice(0, 16)}:${endpoint}`;
+      const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
 
       // Check Redis availability
       const redisAvailable = await checkRedisHealth();
@@ -48,21 +50,22 @@ export function rateLimit(windowMs = DEFAULT_WINDOW_MS, maxRequests = DEFAULT_MA
         return next();
       }
 
-      // Get current request count with longer timeout for high load
-      let currentRequests;
+      // Atomic increment with timeout
+      let requestCount;
       try {
-        currentRequests = await Promise.race([
-          redis.get(rateKey),
+        requestCount = await Promise.race([
+          redis.incr(rateKey),
           new Promise((_, reject) => setTimeout(() => reject(new Error('Redis timeout')), 2000))
         ]);
+        if (requestCount === 1 && typeof redis.expire === 'function') {
+          await redis.expire(rateKey, windowSec);
+        }
       } catch (timeoutError) {
-        // If Redis times out, fail open (allow request) to prevent service degradation
         console.warn('⚠️ Redis timeout in rate limiting - allowing request');
         res.set('X-RateLimit-Degraded', 'true');
         return next();
       }
-      
-      const requestCount = currentRequests ? parseInt(currentRequests) : 0;
+
       const remaining = Math.max(0, maxRequests - requestCount);
       const resetTime = new Date(Date.now() + windowMs).toISOString();
 
@@ -74,8 +77,8 @@ export function rateLimit(windowMs = DEFAULT_WINDOW_MS, maxRequests = DEFAULT_MA
       });
 
       // Check if limit exceeded
-      if (requestCount >= maxRequests) {
-        const retryAfter = Math.ceil(windowMs / 1000);
+      if (requestCount > maxRequests) {
+        const retryAfter = windowSec;
         res.set('Retry-After', retryAfter.toString());
         
         console.warn(`⚠️ Rate limit exceeded for ${identifier} on ${endpoint}`);
@@ -86,18 +89,6 @@ export function rateLimit(windowMs = DEFAULT_WINDOW_MS, maxRequests = DEFAULT_MA
           retryAfter,
           timestamp: new Date().toISOString(),
         });
-      }
-
-      // Increment counter with longer timeout
-      try {
-        await Promise.race([
-          redis.set(rateKey, requestCount + 1, { ex: Math.floor(windowMs / 1000) }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Redis timeout')), 2000))
-        ]);
-      } catch (timeoutError) {
-        // If Redis times out during increment, still allow request but log warning
-        console.warn('⚠️ Redis timeout during rate limit increment - allowing request');
-        res.set('X-RateLimit-Degraded', 'true');
       }
 
       next();

@@ -10,7 +10,7 @@ import redisClient from "../../config/redis.js";
 import { isProfileComplete } from "../../utils/quizEligibility.js";
 
 
-function signTokens(user) {
+async function signTokens(user) {
   // Only use _id for userId
   const userId = String(user._id);
   const phone = user.phone;
@@ -27,9 +27,9 @@ function signTokens(user) {
 
   const refreshToken = jwt.sign(refreshPayload, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
 
-  // Store refresh token in Redis
+  // Await refresh token persistence in Redis
   if (redisClient && userId) {
-    redisClient.set(`refresh:${userId}`, refreshToken, { ex: 7 * 24 * 60 * 60 });
+    await redisClient.set(`refresh:${userId}`, refreshToken, { ex: 7 * 24 * 60 * 60 });
   }
 
   return { accessToken, refreshToken };
@@ -190,7 +190,7 @@ export async function registerUser({ phone, email, otp, password, name, age, gen
     existing.profileCompleted = isProfileComplete(existing);
     await existing.save();
     const uid = String(existing._id);
-    const tokens = signTokens({ _id: uid, phone: existing.phone, role: existing.role });
+    const tokens = await signTokens({ _id: uid, phone: existing.phone, role: existing.role });
     return { user: existing, tokens };
   }
 
@@ -272,7 +272,7 @@ export async function registerUser({ phone, email, otp, password, name, age, gen
   }
 
   const uid = String(user._id);
-  const tokens = signTokens({ _id: uid, phone: user.phone, role: user.role });
+  const tokens = await signTokens({ _id: uid, phone: user.phone, role: user.role });
   return { user, tokens };
 }
 
@@ -332,7 +332,7 @@ export async function loginUser({ phone, password, ipAddress, deviceId }) {
   await User.updateOne({ _id: user._id }, { $set: updateFields });
 
   const uid = String(user._id || user.userId || user.id || (user._doc && user._doc._id));
-  const tokens = signTokens({ _id: uid, phone: user.phone, role: user.role });
+  const tokens = await signTokens({ _id: uid, phone: user.phone, role: user.role });
   return { user, tokens };
 }
 
@@ -362,7 +362,7 @@ export async function adminLogin({ phone, password }) {
   // Update lastLoginAt using an atomic update to avoid validating entire document
   await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
 
-  const tokens = signTokens(user);
+  const tokens = await signTokens(user);
   return { user, tokens };
 }
 
@@ -388,33 +388,19 @@ export async function requestPasswordReset(phone) {
   let key, otp;
   if (user.otpMode === "SMS") {
     key = `otp:reset:phone:${normalizedPhone}`;
-    otp = await generateOtp(key, 'reset', phone);
-
-    try {
-      await sendOTP(phone, otp);
-    } catch (error) {
-      // Failed to send password reset OTP SMS
-      // Don't throw error here - OTP is still valid and stored
-    }
+    otp = await generateOtp(key, 'reset', phone, 'SMS');
   } else if (user.otpMode === "EMAIL") {
     if (!user.email) {
       throw new Error("User email not available for password reset");
     }
 
     key = `otp:reset:email:${user.email}`;
-    otp = await generateOtp(key, 'reset', user.email);
-
-    try {
-      await sendEmailOTP(user.email, otp);
-    } catch (error) {
-      // Failed to send password reset OTP email
-      // Don't throw error here - OTP is still valid and stored
-    }
+    otp = await generateOtp(key, 'reset', user.email, 'EMAIL');
   } else {
     throw new Error("Invalid OTP mode");
   }
 
-  return otp; // For development/testing - remove in production
+  return otp;
 }
 
 export async function resetPassword({ phone, otp, newPassword }) {
@@ -443,6 +429,16 @@ export async function resetPassword({ phone, otp, newPassword }) {
 
   user.passwordHash = await bcrypt.hash(newPassword, 12);
   await user.save();
+
+  // Revoke existing refresh session after password reset
+  try {
+    const redisClient = (await import('../../config/redis.js')).default;
+    if (redisClient) {
+      await redisClient.del(`refresh:${user._id}`);
+    }
+  } catch (err) {
+    console.warn('Failed to revoke refresh token after password reset:', err.message);
+  }
 
   return true;
 }
@@ -483,7 +479,7 @@ export async function updateProfile(userId, updates) {
       } else {
         // Field can be updated (either not immutable or not yet set)
         if (field === 'classGrade') {
-          // Map classGrade to class field
+          // Map classGrade to class field and keep both consistent
           let classValue = null;
           if (updates.classGrade === '10th') {
             classValue = '10';
@@ -493,6 +489,7 @@ export async function updateProfile(userId, updates) {
             classValue = 'Other';
           }
           user.class = classValue;
+          user.classGrade = updates.classGrade;
         } else {
           user[field] = updates[field];
         }

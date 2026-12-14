@@ -11,15 +11,11 @@ import { isQuizLive } from './quiz.lifecycle.js';
 import { getCurrentQuestionIndex } from './quiz.service.js';
 import ObservabilityService from '../monitoring/observability.service.js';
 
-// Fisher-Yates shuffle for deterministic per-user question order
-function shuffleArray(array, seed) {
+// Cryptographically secure Fisher-Yates shuffle for per-user question order
+function shuffleArray(array) {
   const shuffled = [...array];
-  const random = () => {
-    seed = (seed * 9301 + 49297) % 233280;
-    return seed / 233280;
-  };
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
+    const j = crypto.randomInt(0, i + 1);
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;

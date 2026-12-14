@@ -18,8 +18,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests (optional)
-        run: npm test || true
+      - name: Run tests
+        run: npm test
 
       - name: Trigger Render Deploy
         env:

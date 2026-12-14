@@ -59,7 +59,9 @@ export async function hasUserPaidEver(userId) {
 
   const payment = await Payment.findOne({
     user: userId,
-    status: "SUCCESS"
+    status: "SUCCESS",
+    paymentType: { $in: ["QUIZ_ENTRY", "PDF_ACCESS"] },
+    amount: { $gt: 0 }
   });
 
   const hasPaid = Boolean(payment);
@@ -310,7 +312,7 @@ export async function createOrder(userId, { parentalConsent } = {}) {
   await Payment.create({
     user: userId,
     quizDate,
-    amount: 5,
+    amount: 500, // Store in integer paise (₹5 = 500 paise)
     razorpayOrderId: order.id
   });
 
@@ -492,7 +494,7 @@ export async function getUserPayments(userId) {
   return payments.map(payment => ({
     _id: payment._id,
     quizDate: payment.quizDate,
-    amount: payment.amount / 100, // Convert from paisa to rupees
+    amount: payment.amount >= 100 ? payment.amount / 100 : payment.amount, // Paise to rupees (safe for legacy rows)
     razorpayOrderId: payment.razorpayOrderId,
     razorpayPaymentId: payment.razorpayPaymentId,
     status: payment.status,

@@ -1,5 +1,6 @@
 // modules/user/user.routes.js
 import express from 'express';
+import mongoose from 'mongoose';
 import multer from 'multer';
 import User from './user.model.js';
 import { authRequired } from '../../middlewares/auth.middleware.js';
@@ -29,19 +30,6 @@ router.get('/me/eligibility', authRequired, async (req, res) => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const eligible = await isUserEligible(req.user._id, today);
     res.json({ eligible });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Get user by ID (public route for viewing user profiles)
-router.get('/:userId', async (req, res) => {
-  try {
-    const user = await User.findById(req.params.userId).select('name email createdAt');
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    res.json(user);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -204,6 +192,22 @@ router.post('/upload-image', authRequired, upload.single('profileImage'), async 
   } catch (error) {
     // Profile image upload error
     res.status(400).json({ message: error.message || 'Failed to upload profile image' });
+  }
+});
+
+// Get user by ID (public route for viewing user profiles - placed after named routes)
+router.get('/:userId', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.userId)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
+    const user = await User.findById(req.params.userId).select('name fullName username profileImage createdAt');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 });
 

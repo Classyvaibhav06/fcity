@@ -92,7 +92,7 @@ export default function SettingsPage() {
         preferencesLoadedRef.current = true;
         const prefs = resp?.data?.preferences || {};
         if (prefs.notifications) setNotifications(prefs.notifications);
-        if (prefs.language) setLanguage(prefs.language);
+        if (prefs.language) changeLanguage(prefs.language);
       } catch (e) {
         // fallback to localStorage (already handled)
       }
@@ -125,42 +125,18 @@ export default function SettingsPage() {
   const confirmDelete = async () => {
     try {
       setDeleting(true);
-      setDeleteProgress(5);
+      setDeleteProgress(30);
+      setStatusMessage('Deleting account...');
 
-      // enqueue deletion job
-      const resp = await API.delete('/auth/delete-account');
-      const jobId = resp?.data?.jobId;
-      if (!jobId) throw new Error('No jobId returned');
+      await API.delete('/auth/account');
 
-      // poll job status
-      const pollInterval = 1500;
-  const id = setInterval(async () => {
-        try {
-          const s = await API.get(`/auth/delete-account/status/${jobId}`);
-          const job = s?.data?.job;
-          if (!job) return;
-          setDeleteProgress(job.progress || 0);
-          setStatusMessage(job.message || 'Deleting...');
-
-            if (job.status === 'completed') {
-            clearInterval(id);
-            setDeleteProgress(100);
-            // ensure token cleared
-            localStorage.removeItem('token');
-            setStatusMessage('Account deleted. Redirecting...');
-            setTimeout(() => { window.location.href = '/'; }, 800);
-          } else if (job.status === 'failed') {
-            clearInterval(id);
-            setStatusMessage('Failed: ' + (job.error || 'unknown'));
-            setDeleting(false);
-            setShowConfirmModal(false);
-          }
-        } catch (e) {
-        }
-      }, pollInterval);
-
+      setDeleteProgress(100);
+      localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
+      setStatusMessage('Account deleted. Redirecting...');
+      setTimeout(() => { window.location.href = '/'; }, 800);
     } catch (err) {
-      setStatusMessage(err.message || 'Failed to start deletion');
+      setStatusMessage(err?.response?.data?.message || err.message || 'Failed to delete account');
       setDeleting(false);
       setShowConfirmModal(false);
       setDeleteProgress(0);

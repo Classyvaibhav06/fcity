@@ -122,9 +122,17 @@ export default function PaymentPage() {
         throw new Error("Failed to create payment order");
       }
 
+      const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
+      if (!razorpayKey) {
+        alert("❌ Payment gateway is not configured. Please contact support.");
+        spinner.remove();
+        setLoading(false);
+        return;
+      }
+
       // Initialize Razorpay checkout
       const rzp = new window.Razorpay({
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_1DP5mmOlF5G5ag",
+        key: razorpayKey,
         amount: order.amount, // Amount in paise
         currency: order.currency || "INR",
         order_id: order.id,

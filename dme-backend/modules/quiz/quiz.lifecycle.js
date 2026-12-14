@@ -56,9 +56,6 @@ export async function transitionQuiz(quizDate, toState, adminId = null) {
     throw new Error(`Invalid transition from ${quiz.state} to ${toState}`);
   }
 
-  // A3: Atomic update - set state and timestamp in one operation
-  quiz.state = toState;
-
   const timestampFields = {
     [QUIZ_STATES.LOCKED]: 'lockedAt',
     [QUIZ_STATES.PAYMENT_CLOSED]: 'paymentClosedAt',
@@ -69,11 +66,20 @@ export async function transitionQuiz(quizDate, toState, adminId = null) {
   };
 
   const timestampField = timestampFields[toState];
+  const updateSet = { state: toState };
   if (timestampField) {
-    quiz[timestampField] = new Date();
+    updateSet[timestampField] = new Date();
   }
 
-  await quiz.save();
+  // A3: Atomic conditional transition to prevent concurrent state races
+  const updatedQuiz = await Quiz.findOneAndUpdate(
+    { quizDate, state: fromState },
+    { $set: updateSet },
+    { new: true }
+  );
+  if (!updatedQuiz) {
+    throw new Error(`Concurrent transition conflict from ${fromState} to ${toState}`);
+  }
 
   // G1: Log every quiz state change - who, when, from->to
   const { logAdminAction } = await import('../admin/adminAudit.service.js');
@@ -81,20 +87,20 @@ export async function transitionQuiz(quizDate, toState, adminId = null) {
     fromState,
     toState,
     timestampField,
-    transitionedAt: quiz[timestampField],
+    transitionedAt: updatedQuiz[timestampField],
     triggeredBy: adminId ? 'ADMIN' : 'SYSTEM'
   }, null);
 
   // Record state change for observability
   await ObservabilityService.recordQuizStateChange(quizDate, fromState, toState, {
     timestampField,
-    transitionedAt: quiz[timestampField],
+    transitionedAt: updatedQuiz[timestampField],
     adminId
   });
 
   if (global.io) {
     global.io.to(`quiz-${quizDate}`).emit('quiz-state-changed', {
-      quizDate, fromState, toState, timestamp: new Date().toISOString(), transitionedAt: quiz[timestampField]
+      quizDate, fromState, toState, timestamp: new Date().toISOString(), transitionedAt: updatedQuiz[timestampField]
     });
     if ([QUIZ_STATES.ENDED, QUIZ_STATES.FINALIZED, QUIZ_STATES.RESULT_PUBLISHED].includes(toState)) {
       global.io.to(`quiz-${quizDate}`).emit('quiz-ended', { quizDate, toState });
@@ -102,7 +108,7 @@ export async function transitionQuiz(quizDate, toState, adminId = null) {
     }
   }
 
-  return quiz;
+  return updatedQuiz;
 }
 
 export async function getQuizState(quizDate) {
