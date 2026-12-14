@@ -1,4 +1,5 @@
 // modules/blog/blog.service.js
+import mongoose from "mongoose";
 import Blog from "./blog.model.js";
 import BlogLike from "./blogLike.model.js";
 import User from "../user/user.model.js";
@@ -273,9 +274,34 @@ export async function deleteBlog(blogId, userId) {
   return { success: true };
 }
 
-export async function getUserBlogs(userId, limit = null, skip = 0, approvedOnly = false) {
+export async function getUserBlogs(userId, limit = null, skip = 0, approvedOnly = false, sort = 'recent') {
   const filter = approvedOnly ? { author: userId, status: "APPROVED" } : { author: userId };
-  const query = Blog.find(filter).populate("author", "name fullName username profileImage").sort({ createdAt: -1 });
+
+  if (sort === 'popular') {
+    const matchFilter = {
+      author: new mongoose.Types.ObjectId(userId),
+      ...(approvedOnly ? { status: "APPROVED" } : {})
+    };
+    const pipeline = [
+      { $match: matchFilter },
+      {
+        $addFields: {
+          engagementScore: {
+            $add: [{ $ifNull: ["$likesCount", 0] }, { $ifNull: ["$viewsCount", 0] }]
+          }
+        }
+      },
+      { $sort: { engagementScore: -1, likesCount: -1, viewsCount: -1, createdAt: -1 } }
+    ];
+    if (skip) pipeline.push({ $skip: skip });
+    if (limit) pipeline.push({ $limit: limit });
+
+    const docs = await Blog.aggregate(pipeline);
+    return await Blog.populate(docs, { path: "author", select: "name fullName username profileImage" });
+  }
+
+  const sortOrder = sort === 'oldest' ? { createdAt: 1 } : { createdAt: -1 };
+  const query = Blog.find(filter).populate("author", "name fullName username profileImage").sort(sortOrder);
   if (limit) {
     query.limit(limit).skip(skip);
   }

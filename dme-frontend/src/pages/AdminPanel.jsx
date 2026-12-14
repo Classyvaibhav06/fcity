@@ -90,7 +90,9 @@ const AdminPanel = () => {
   
   // Winners
   const [winners, setWinners] = useState([]);
-  const [winnersDate, setWinnersDate] = useState(new Date().toISOString().split('T')[0]);
+  const [winnersDate, setWinnersDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
+  const [winnersFilter, setWinnersFilter] = useState('all');
+  const [winnersCounts, setWinnersCounts] = useState({ total: 0, paid: 0, unpaid: 0 });
   
   // Reports
   const [reports, setReports] = useState([]);
@@ -130,7 +132,7 @@ const AdminPanel = () => {
       loadWinners();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [winnersDate, currentView]);
+  }, [winnersDate, winnersFilter, currentView]);
   
   useEffect(() => {
     if (currentView === 'reports') {
@@ -202,11 +204,19 @@ const AdminPanel = () => {
   
   const loadWinners = async () => {
     try {
-      const res = await AdminAPI.get(`/admin/winners`, { params: { date: winnersDate } });
+      const res = await AdminAPI.get(`/admin/winners`, {
+        params: { date: winnersDate, filter: winnersFilter }
+      });
       setWinners(res.data.winners || []);
+      setWinnersCounts({
+        total: res.data.totalParticipants || 0,
+        paid: res.data.paidCount || 0,
+        unpaid: res.data.unpaidCount || 0
+      });
     } catch (error) {
       console.error('Failed to load winners:', error);
       setWinners([]);
+      setWinnersCounts({ total: 0, paid: 0, unpaid: 0 });
     }
   };
   
@@ -1269,22 +1279,36 @@ const doughnutOptions = {
         {/* Winners View */}
         {currentView === 'winners' && (
           <div className="view-section">
-            <h1>Quiz Winners</h1>
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ marginRight: '10px' }}>Select Date:</label>
-              <input 
-                type="date" 
-                value={winnersDate}
-                onChange={(e) => {
-                  setWinnersDate(e.target.value);
-                  loadWinners();
-                }}
-                style={{ padding: '8px', borderRadius: '4px', border: '1px solid #ddd' }}
-              />
+            <h1>Quiz Winners &amp; Participants</h1>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
+              <div>
+                <label style={{ marginRight: '10px', fontWeight: '600' }}>Select Date:</label>
+                <input 
+                  type="date" 
+                  value={winnersDate}
+                  onChange={(e) => setWinnersDate(e.target.value)}
+                  style={{ padding: '8px', borderRadius: '4px', border: '1px solid #ddd' }}
+                />
+              </div>
+              <div>
+                <label style={{ marginRight: '10px', fontWeight: '600' }}>Filter:</label>
+                <select
+                  value={winnersFilter}
+                  onChange={(e) => setWinnersFilter(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: '4px', border: '1px solid #ddd', background: '#fff', fontWeight: '500' }}
+                >
+                  <option value="all">All</option>
+                  <option value="paid">Paid</option>
+                  <option value="unpaid">Unpaid</option>
+                </select>
+              </div>
+              <div style={{ fontSize: '14px', color: '#555', marginLeft: 'auto' }}>
+                Total: <strong>{winnersCounts.total}</strong> &nbsp;|&nbsp; Paid: <strong style={{ color: '#28a745' }}>{winnersCounts.paid}</strong> &nbsp;|&nbsp; Unpaid: <strong style={{ color: '#d97706' }}>{winnersCounts.unpaid}</strong>
+              </div>
             </div>
             {winners.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
-                <p>No winners found for this date</p>
+                <p>No participants found for this date and filter</p>
               </div>
             ) : (
               <div className="table-container">
@@ -1293,16 +1317,18 @@ const doughnutOptions = {
                     <tr>
                       <th>Rank</th>
                       <th>User</th>
+                      <th>Payment</th>
                       <th>Score</th>
-                      <th>Correct Answers</th>
-                      <th>Total Questions</th>
+                      <th>Correct</th>
+                      <th>Wrong</th>
+                      <th>Attempted</th>
                       <th>Accuracy (%)</th>
                       <th>Time Spent (s)</th>
                     </tr>
                   </thead>
                   <tbody>
                     {winners.map((winner) => (
-                      <tr key={winner.rank}>
+                      <tr key={winner._id || winner.rank}>
                         <td>
                           <strong style={{ fontSize: '18px', color: winner.rank <= 3 ? '#ffd700' : '#666' }}>
                             #{winner.rank}
@@ -1313,7 +1339,7 @@ const doughnutOptions = {
                             {(() => {
                               const user = winner.user || {};
                               const name = user.fullName || user.name || user.username || 'Unknown';
-                              const username = user.username || 'user';
+                              const username = user.username || user.phone || 'user';
                               const img = user.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}`;
                               return (
                                 <>
@@ -1331,11 +1357,27 @@ const doughnutOptions = {
                             })()}
                           </div>
                         </td>
-                        <td><strong>{winner.score}</strong></td>
-                        <td>{winner.correctAnswers}</td>
-                        <td>{winner.totalQuestions}</td>
+                        <td>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '4px 10px',
+                              borderRadius: '12px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              backgroundColor: winner.isPaid ? '#dcfce7' : '#fef3c7',
+                              color: winner.isPaid ? '#166534' : '#92400e'
+                            }}
+                          >
+                            {winner.isPaid ? 'Paid' : 'Unpaid'}
+                          </span>
+                        </td>
+                        <td><strong>{winner.score ?? 0}</strong></td>
+                        <td style={{ color: '#16a34a', fontWeight: '600' }}>{winner.correctCount ?? winner.score ?? 0}</td>
+                        <td style={{ color: '#dc2626', fontWeight: '600' }}>{winner.wrongCount ?? 0}</td>
+                        <td>{winner.attemptedCount ?? 0} / {winner.totalQuestions ?? 50}</td>
                         <td><strong style={{ color: '#28a745' }}>{winner.accuracy}%</strong></td>
-                        <td>{winner.timeSpent}s</td>
+                        <td>{winner.totalTimeMs ? (winner.totalTimeMs / 1000).toFixed(1) : (winner.timeSpent ?? 0)}s</td>
                       </tr>
                     ))}
                   </tbody>

@@ -588,60 +588,137 @@ router.put('/refunds/:refundId/status', roleRequired(['SUPER_ADMIN']), async (re
   }
 });
 
-// Winners (QUIZ_ADMIN or SUPER_ADMIN) - includes provisional before finalization
+// Winners & Participants (QUIZ_ADMIN or SUPER_ADMIN) - supports filter: all | paid | unpaid
 router.get("/winners", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), async (req, res) => {
   try {
     const { date } = req.query;
     const quizDate = date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    
-    let winners = await Winner.find({ quizDate })
-      .populate('user', 'name phone email profileImage fullName username')
-      .sort({ rank: 1 })
-      .limit(20);
+    const rawFilter = String(req.query.filter || 'all').toLowerCase();
+    const filter = ['all', 'paid', 'unpaid'].includes(rawFilter) ? rawFilter : 'all';
 
-    // if no winners yet (not finalized) calculate provisional leaderboard
-    if (!winners || winners.length === 0) {
-      const provisional = await QuizAttempt.find({ quizDate, answersSaved: true, isEligible: true })
+    const [quiz, paidPayments, attempts] = await Promise.all([
+      Quiz.findOne({ quizDate }).select('questions').lean(),
+      Payment.find({ quizDate, status: 'SUCCESS' }).select('user').lean(),
+      QuizAttempt.find({ quizDate })
         .populate('user', 'name phone email profileImage fullName username')
-        .sort({ score: -1, totalTimeMs: 1 })
-        .limit(20);
-      winners = provisional.map((attempt, idx) => ({
-        user: attempt.user,
-        rank: idx + 1,
-        score: attempt.score,
-        totalTimeMs: attempt.totalTimeMs,
-        quizDate
-      }));
+        .sort({ score: -1, totalTimeMs: 1, createdAt: 1 })
+        .lean()
+    ]);
+
+    const totalQuestions = quiz?.questions?.length || 50;
+    const paidUserIds = new Set(paidPayments.map(p => String(p.user)));
+
+    let rows = [];
+    let paidCount = 0;
+    let unpaidCount = 0;
+
+    if (attempts.length > 0) {
+      const mapped = attempts.map(attempt => {
+        const userObj = attempt.user || {};
+        const userIdStr = userObj._id ? String(userObj._id) : String(attempt.user || '');
+        const isPaid = Boolean(attempt.isEligible || attempt.counted || paidUserIds.has(userIdStr));
+        if (isPaid) paidCount++;
+        else unpaidCount++;
+
+        const answersArr = Array.isArray(attempt.answers) ? attempt.answers : [];
+        const attemptedCount = answersArr.filter(a => a !== null && a !== undefined).length;
+        const correctCount = typeof attempt.score === 'number' ? attempt.score : 0;
+        const wrongCount = Math.max(0, attemptedCount - correctCount);
+
+        return {
+          _id: attempt._id,
+          userObj,
+          isPaid,
+          score: correctCount,
+          correctCount,
+          wrongCount,
+          attemptedCount,
+          totalQuestions,
+          totalTimeMs: attempt.totalTimeMs || 0,
+          answersSaved: Boolean(attempt.answersSaved),
+          quizDate
+        };
+      });
+
+      const filtered = mapped.filter(item => {
+        if (filter === 'paid') return item.isPaid;
+        if (filter === 'unpaid') return !item.isPaid;
+        return true;
+      });
+
+      rows = filtered.map((item, idx) => {
+        const displayName = item.userObj.name || item.userObj.fullName || item.userObj.username || 'Unknown';
+        const profileImage = item.userObj.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}`;
+        const accuracyBase = item.attemptedCount > 0 ? item.attemptedCount : item.totalQuestions;
+        return {
+          _id: item._id,
+          rank: idx + 1,
+          isPaid: item.isPaid,
+          score: item.score,
+          correctCount: item.correctCount,
+          wrongCount: item.wrongCount,
+          attemptedCount: item.attemptedCount,
+          totalQuestions: item.totalQuestions,
+          totalTimeMs: item.totalTimeMs,
+          answersSaved: item.answersSaved,
+          accuracy: accuracyBase > 0 ? ((item.correctCount / accuracyBase) * 100).toFixed(2) : '0.00',
+          user: {
+            _id: item.userObj._id || null,
+            name: displayName,
+            fullName: item.userObj.fullName || null,
+            username: item.userObj.username || null,
+            phone: item.userObj.phone || null,
+            email: item.userObj.email || null,
+            profileImage
+          },
+          quizDate: item.quizDate
+        };
+      });
+    } else if (filter !== 'unpaid') {
+      // Fallback for archived dates where only Winner documents remain
+      const archivedWinners = await Winner.find({ quizDate })
+        .populate('user', 'name phone email profileImage fullName username')
+        .sort({ rank: 1 })
+        .lean();
+
+      paidCount = archivedWinners.length;
+      rows = archivedWinners.map(w => {
+        const userObj = w.user || {};
+        const displayName = userObj.name || userObj.fullName || userObj.username || 'Unknown';
+        const profileImage = userObj.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}`;
+        return {
+          _id: w._id || null,
+          rank: w.rank,
+          isPaid: true,
+          score: w.score,
+          correctCount: w.score,
+          wrongCount: 0,
+          attemptedCount: totalQuestions,
+          totalQuestions,
+          totalTimeMs: w.totalTimeMs || 0,
+          answersSaved: true,
+          accuracy: totalQuestions > 0 && w.score > 0 ? ((w.score / totalQuestions) * 100).toFixed(2) : '0.00',
+          user: {
+            _id: userObj._id || null,
+            name: displayName,
+            fullName: userObj.fullName || null,
+            username: userObj.username || null,
+            phone: userObj.phone || null,
+            email: userObj.email || null,
+            profileImage
+          },
+          quizDate: w.quizDate
+        };
+      });
     }
-    
-    // Get total participants
-    const totalParticipants = await QuizAttempt.countDocuments({ quizDate, answersSaved: true });
-    
-    const transformedWinners = winners.map(w => {
-      const userObj = w.user || {};
-      const displayName = userObj.name || userObj.fullName || userObj.username || 'Unknown';
-      const profileImage = userObj.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}`;
-      return {
-        _id: w._id || null,
-        rank: w.rank,
-        score: w.score,
-        totalTimeMs: w.totalTimeMs,
-        accuracy: w.score > 0 ? ((w.score / 50) * 100).toFixed(2) : 0,
-        user: {
-          _id: userObj._id || null,
-          name: displayName,
-          phone: userObj.phone || null,
-          email: userObj.email || null,
-          profileImage
-        },
-        quizDate: w.quizDate
-      };
-    });
 
     res.json({
-      winners: transformedWinners,
+      winners: rows,
       quizDate,
-      totalParticipants
+      filter,
+      totalParticipants: attempts.length || paidCount,
+      paidCount,
+      unpaidCount
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -295,6 +295,8 @@ router.get("/user/:userId", async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
+    const rawSort = String(req.query.sort || 'recent').toLowerCase();
+    const sort = ['recent', 'popular', 'oldest'].includes(rawSort) ? rawSort : 'recent';
 
     // Check if user exists
     const user = await BlogService.getUserById(req.params.userId);
@@ -316,7 +318,7 @@ router.get("/user/:userId", async (req, res) => {
     const approvedOnly = !isSelfOrAdmin;
 
     // Fetch user's blogs
-    const blogs = await BlogService.getUserBlogs(req.params.userId, limit, skip, approvedOnly);
+    const blogs = await BlogService.getUserBlogs(req.params.userId, limit, skip, approvedOnly, sort);
     const totalBlogs = await BlogService.getUserBlogsCount(req.params.userId, approvedOnly);
     const totalPages = Math.ceil(totalBlogs / limit);
 

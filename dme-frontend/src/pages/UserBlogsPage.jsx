@@ -32,6 +32,7 @@ export default function UserBlogsPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("recent");
   // Live likes state
   const [totalLikesLive, setTotalLikesLive] = useState(0);
   const [statsStarAnim, setStatsStarAnim] = useState(false);
@@ -56,7 +57,7 @@ export default function UserBlogsPage() {
       setError(null);
 
       const { data } = await API.get(
-        `/blogs/user/${userId}?page=${page}&limit=10`
+        `/blogs/user/${userId}?page=${page}&limit=10&sort=${sortBy}`
       );
 
       const fetchedBlogs = Array.isArray(data.blogs) ? data.blogs : [];
@@ -96,7 +97,7 @@ export default function UserBlogsPage() {
     } finally {
       setLoading(false);
     }
-  }, [userId, page, navigate]);
+  }, [userId, page, sortBy, navigate]);
 
   useEffect(() => {
     loadUserBlogs();
@@ -393,7 +394,7 @@ export default function UserBlogsPage() {
             display: "block",
             width: "100%",
             maxWidth: "400px",
-            margin: "0 auto 25px auto",
+            margin: "0 auto 14px auto",
             padding: "10px 15px",
             fontSize: "16px",
             border: "1px solid gainsboro",
@@ -401,6 +402,46 @@ export default function UserBlogsPage() {
             outline: "none",
           }}
         />
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: "8px",
+            margin: "0 auto 24px auto",
+            flexWrap: "wrap",
+          }}
+        >
+          {[
+            { value: "recent", label: "Recent" },
+            { value: "popular", label: "Popular" },
+            { value: "oldest", label: "Oldest" },
+          ].map((opt) => {
+            const active = sortBy === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setSortBy(opt.value);
+                  setPage(1);
+                }}
+                style={{
+                  padding: "7px 16px",
+                  borderRadius: "20px",
+                  border: active ? "1px solid var(--color-primary, #2563eb)" : "1px solid #d1d5db",
+                  background: active ? "var(--color-primary, #2563eb)" : "#ffffff",
+                  color: active ? "#ffffff" : "#374151",
+                  fontSize: "14px",
+                  fontWeight: active ? "600" : "500",
+                  cursor: "pointer",
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
 
         <div id="postListHome">
           {loading && <p style={{ textAlign: "center" }}>⌛️{t("loadingNotes")}</p>}
@@ -726,7 +767,7 @@ function PostCard({ post, onLike, currentUser }) {
 //     } finally {
 //       setLoading(false);
 //     }
-//   }, [userId, page, navigate]);
+//   }, [userId, page, sortBy, navigate]);
 
 //   useEffect(() => {
 //     loadUserBlogs();
