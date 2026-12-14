@@ -414,14 +414,18 @@ export async function calculateAndPersistWinners(quizDate, options = {}) {
       .populate('user')
       .sort({ score: -1, totalTimeMs: 1, completedAt: 1, _id: 1 });
 
+    // Bulk payment lookup instead of per-attempt DB query
+    const payments = await mongoose.model('Payment').find({
+      quizDate,
+      status: 'SUCCESS'
+    }).lean();
+    const paymentByUser = new Map(payments.map(p => [String(p.user), p]));
+
     // Filter attempts using centralized eligibility check
     const eligibleAttempts = [];
     for (const attempt of allAttempts) {
-      const payment = await mongoose.model('Payment').findOne({
-        user: attempt.user._id,
-        quizDate,
-        status: 'SUCCESS'
-      });
+      if (!attempt.user) continue;
+      const payment = paymentByUser.get(String(attempt.user._id)) || null;
 
       const eligibility = evaluateEligibilityForWinners({
         user: attempt.user,
@@ -562,14 +566,18 @@ export async function calculateAndPersistWinners(quizDate, options = {}) {
       .populate('user')
       .sort({ score: -1, totalTimeMs: 1, completedAt: 1, _id: 1 });
 
+    // Bulk payment lookup inside transaction instead of per-attempt DB query
+    const payments = await mongoose.model('Payment').find({
+      quizDate,
+      status: 'SUCCESS'
+    }, null, { session }).lean();
+    const paymentByUser = new Map(payments.map(p => [String(p.user), p]));
+
     // Filter attempts using centralized eligibility check
     const eligibleAttempts = [];
     for (const attempt of allAttempts) {
-      const payment = await mongoose.model('Payment').findOne({
-        user: attempt.user._id,
-        quizDate,
-        status: 'SUCCESS'
-      }, null, { session });
+      if (!attempt.user) continue;
+      const payment = paymentByUser.get(String(attempt.user._id)) || null;
 
       const eligibility = evaluateEligibilityForWinners({
         user: attempt.user,

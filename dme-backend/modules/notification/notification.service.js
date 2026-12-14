@@ -4,6 +4,12 @@ import Payment from "../payment/payment.model.js";
 import { sendNotificationEmail, sendPaymentSuccessEmail, sendQuizResultEmail, sendWeeklyDigestEmail } from "../../utils/email.js";
 import { sendPushNotification, sendMulticastNotification } from "./firebase.service.js";
 
+function maskPhone(phone) {
+  if (!phone) return 'unknown';
+  const s = String(phone);
+  return s.length > 4 ? `${'*'.repeat(s.length - 4)}${s.slice(-4)}` : '****';
+}
+
 /**
  * Send quiz start reminder to all eligible users
  * @param {string} quizDate - Date in YYYY-MM-DD format
@@ -21,8 +27,7 @@ export async function sendQuizReminderNotifications(quizDate) {
       return;
     }
 
-    const userPhones = eligibleUsers.map(p => p.user.phone);
-    console.log(`Sending quiz reminders to ${eligibleUsers.length} eligible users:`, userPhones);
+    console.log(`Sending quiz reminders to ${eligibleUsers.length} eligible users`);
 
     // Send push notifications to users with FCM tokens
     const fcmTokens = eligibleUsers
@@ -85,7 +90,7 @@ export async function sendPaymentSuccessNotification(userId, quizDate) {
     const user = await User.findById(userId).select('phone name email fcmToken');
     if (!user) return;
 
-    console.log(`Sending payment success notification to ${user.phone} for quiz ${quizDate}`);
+    console.log(`Sending payment success notification to ${maskPhone(user.phone)} for quiz ${quizDate}`);
 
     // Send push notification
     if (user.fcmToken) {
@@ -153,9 +158,9 @@ export async function sendQuizCompletionNotification(userId, results) {
       );
     }
 
-    console.log(`Quiz completion notifications sent to ${user.phone}: Score ${results.score}/50`);
+    console.log(`Quiz completion notifications sent to ${maskPhone(user.phone)}: Score ${results.score}/50`);
 
-    return { success: true, user: user.phone, score: results.score };
+    return { success: true, user: maskPhone(user.phone), score: results.score };
   } catch (error) {
     console.error('Error sending quiz completion notification:', error);
     throw error;
@@ -178,16 +183,29 @@ export async function sendWeeklyDigestNotifications() {
 
     console.log(`Sending weekly digest to ${activeUsers.length} active users`);
 
-    // For each user, calculate their weekly stats
+    const QuizAttempt = (await import('../quiz/quizAttempt.model.js')).default;
+
+    // For each user, calculate real weekly stats from QuizAttempt
     for (const user of activeUsers) {
       try {
-        // This would need to be implemented based on your quiz attempt history
-        // For now, sending a placeholder digest
+        const attempts = await QuizAttempt.find({
+          user: user._id,
+          answersSaved: true,
+          counted: true,
+          createdAt: { $gte: weekAgo }
+        }).select('score').lean();
+
+        const quizzesParticipated = attempts.length;
+        if (quizzesParticipated === 0) continue;
+
+        const averageScore = Math.round(
+          attempts.reduce((sum, a) => sum + (a.score || 0), 0) / quizzesParticipated
+        );
         const weekStats = {
-          quizzesParticipated: 5, // Placeholder
-          averageScore: 35, // Placeholder
-          bestRank: 15, // Placeholder
-          improvement: 3 // Placeholder
+          quizzesParticipated,
+          averageScore,
+          bestRank: null,
+          improvement: 0
         };
 
         // Send email digest

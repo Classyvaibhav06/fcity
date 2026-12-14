@@ -17,12 +17,14 @@ function hashOtp(otp) {
 }
 
 export async function generateOtp(key, purpose, contact, mode = 'SMS') {
-  // Rate limiting: check OTP request frequency
+  // Atomic OTP rate limiting
   const rateKey = `otp_rate_${key}`;
-  const currentRequests = await redis.get(rateKey);
-  const requestCount = currentRequests ? parseInt(currentRequests) : 0;
+  const requestCount = await redis.incr(rateKey);
+  if (requestCount === 1 && typeof redis.expire === 'function') {
+    await redis.expire(rateKey, Math.floor(OTP_RATE_WINDOW / 1000));
+  }
 
-  if (requestCount >= OTP_RATE_LIMIT) {
+  if (requestCount > OTP_RATE_LIMIT) {
     throw new Error("OTP request limit exceeded. Please try again later.");
   }
 
@@ -43,9 +45,6 @@ export async function generateOtp(key, purpose, contact, mode = 'SMS') {
     otpData,
     { ex: Math.floor(OTP_TTL / 1000) }
   );
-
-  // Increment rate limit counter
-  await redis.set(rateKey, requestCount + 1, { ex: Math.floor(OTP_RATE_WINDOW / 1000) });
 
   // Send OTP via appropriate channel
   try {

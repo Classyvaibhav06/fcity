@@ -61,12 +61,14 @@ const AnimatedContent = ({
     }
 
     // Run the animation
-    gsap.to(el, animationConfig);
+    const tween = gsap.to(el, animationConfig);
 
-    // Cleanup on unmount
+    // Cleanup only this instance's tween & ScrollTrigger on unmount
     return () => {
-      ScrollTrigger.getAll().forEach((t) => t.kill());
-      gsap.killTweensOf(el);
+      if (tween.scrollTrigger) {
+        tween.scrollTrigger.kill();
+      }
+      tween.kill();
     };
   }, [
     distance,

@@ -18,6 +18,14 @@ export async function logout(req, res) {
 
     if (req.user && req.user._id) {
       await redisClient.del(`refresh:${req.user._id}`);
+      if (global.io) {
+        const sockets = await global.io.fetchSockets();
+        for (const s of sockets) {
+          if (s.user && String(s.user._id) === String(req.user._id)) {
+            s.disconnect(true);
+          }
+        }
+      }
     }
 
     const isProduction = process.env.NODE_ENV === "production";

@@ -131,8 +131,8 @@ export default function QuizPage() {
       const now = new Date();
       const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
       
-      // Calculate 8:00 PM IST
-      const quizTime = new Date(today + 'T20:00:00');
+      // Calculate 8:00 PM IST explicitly regardless of browser timezone
+      const quizTime = new Date(`${today}T20:00:00+05:30`);
       const diffMs = quizTime - now;
 
       if (diffMs <= 0) {

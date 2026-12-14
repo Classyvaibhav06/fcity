@@ -430,11 +430,19 @@ export async function resetPassword({ phone, otp, newPassword }) {
   user.passwordHash = await bcrypt.hash(newPassword, 12);
   await user.save();
 
-  // Revoke existing refresh session after password reset
+  // Revoke existing refresh session and disconnect active sockets after password reset
   try {
     const redisClient = (await import('../../config/redis.js')).default;
     if (redisClient) {
       await redisClient.del(`refresh:${user._id}`);
+    }
+    if (global.io) {
+      const sockets = await global.io.fetchSockets();
+      for (const s of sockets) {
+        if (s.user && String(s.user._id) === String(user._id)) {
+          s.disconnect(true);
+        }
+      }
     }
   } catch (err) {
     console.warn('Failed to revoke refresh token after password reset:', err.message);

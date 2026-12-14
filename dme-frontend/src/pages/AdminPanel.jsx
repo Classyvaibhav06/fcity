@@ -59,13 +59,6 @@ const AdminPanel = () => {
   const [currentView, setCurrentView] = useState('dashboard');
   const [sidebarActive, setSidebarActive] = useState(false);
   
-  // Debug admin authentication
-  useEffect(() => {
-    console.log('AdminPanel - Admin state:', admin);
-    console.log('AdminPanel - Admin token:', localStorage.getItem('adminToken'));
-    console.log('AdminPanel - Regular token:', localStorage.getItem('token'));
-  }, [admin]);
-  
   // Chart click filtering
   const [userFilter, setUserFilter] = useState(null);
   const [filteredUsers, setFilteredUsers] = useState([]);
@@ -115,11 +108,6 @@ const AdminPanel = () => {
       correctIndex: 0
     }))
   });
-
-  // Debug pending blogs state
-  useEffect(() => {
-    console.log('🔄 pendingBlogs state changed:', pendingBlogs.length, 'blogs');
-  }, [pendingBlogs]);
 
   const checkAdminAccess = useCallback(() => {
     // Check if admin is logged in

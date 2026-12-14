@@ -37,10 +37,11 @@ export async function razorpayWebhook(req, res) {
       return res.status(500).json({ message: 'Webhook secret not configured' });
     }
 
-    // Verify webhook signature
+    // Verify webhook signature against exact raw request body
     const crypto = await import('crypto');
+    const rawPayload = req.rawBody || JSON.stringify(req.body);
     const expectedSignature = crypto.createHmac('sha256', secret)
-      .update(JSON.stringify(req.body))
+      .update(rawPayload)
       .digest('hex');
 
     const razorpaySignature = req.headers['x-razorpay-signature'];
@@ -63,7 +64,6 @@ export async function razorpayWebhook(req, res) {
           console.log(`Webhook ${eventId} already processed - idempotent response`);
           return res.status(200).json({ status: 'ok', idempotent: true });
         }
-        await redisClient.setEx(processedKey, 86400 * 7, '1');
       } catch (redisError) {
         console.warn('Redis unavailable for idempotency:', redisError.message);
       }
@@ -83,7 +83,6 @@ export async function razorpayWebhook(req, res) {
           console.warn(`Webhook replay rejected: duplicate order=${orderId}`);
           return res.status(400).json({ message: 'Duplicate webhook rejected' });
         }
-        await redisClient.setEx(replayKey, 86400, '1');
       } catch (e) {
         console.warn('Redis replay check failed:', e.message);
       }
@@ -92,6 +91,9 @@ export async function razorpayWebhook(req, res) {
     const event = req.body.event;
 
     if (event === 'payment.captured' && paymentEntity) {
+      if (paymentEntity.currency && paymentEntity.currency !== 'INR') {
+        return res.status(400).json({ message: 'Invalid payment currency' });
+      }
       await PaymentService.confirmPaymentWebhook({
         orderId: paymentEntity.order_id,
         paymentId: paymentEntity.id,
@@ -99,6 +101,18 @@ export async function razorpayWebhook(req, res) {
         status: paymentEntity.status,
         createdAt: paymentEntity.created_at
       });
+    }
+
+    // Mark event/replay keys processed only after durable DB processing succeeded
+    if (eventId) {
+      try {
+        await redisClient.setEx(`webhook:idempotency:${eventId}`, 86400 * 7, '1');
+      } catch {}
+    }
+    if (createdAt && orderId) {
+      try {
+        await redisClient.setEx(`webhook:replay:${orderId}:${createdAt}`, 86400, '1');
+      } catch {}
     }
 
     res.json({ status: 'ok' });

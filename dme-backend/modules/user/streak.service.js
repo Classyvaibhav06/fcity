@@ -8,19 +8,14 @@ export async function updateUserStreak(userId, quizDate) {
     const user = await User.findById(userId);
     if (!user) return;
 
-    const quizDateObj = new Date(quizDate);
-    const yesterday = new Date(quizDateObj);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    const today = new Date(quizDateObj);
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(quizDateObj);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const quizDateObj = new Date(`${quizDate}T00:00:00+05:30`);
+    const yesterday = new Date(quizDateObj.getTime() - 24 * 60 * 60 * 1000);
+    const yesterdayDateStr = yesterday.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
     // Check if user participated yesterday
     const yesterdayParticipation = await QuizAttempt.findOne({
       user: userId,
-      quizDate: yesterday.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+      quizDate: yesterdayDateStr,
       answersSaved: true,
       counted: true
     });
