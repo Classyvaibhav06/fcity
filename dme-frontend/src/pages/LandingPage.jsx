@@ -12,6 +12,8 @@ import { socket } from "../socket";
 import "../styles/global.css";
 import AnimatedContent from "../components/AnimatedContent";
 import { requestNotificationPermission, showQuizReadyNotification, showQuizStartedNotification } from "../utils/notifications";
+import FlipClockCountdown from "@leenguyen/react-flip-clock-countdown";
+import "@leenguyen/react-flip-clock-countdown/dist/index.css";
 
 export default function LandingPage() {
   const { user } = useContext(AuthContext);
@@ -25,8 +27,13 @@ export default function LandingPage() {
   const [readyMessage, setReadyMessage] = useState("");
   const [quizClass, setQuizClass] = useState(null);
   const [eligible, setEligible] = useState(false);
-  const [countdown, setCountdown] = useState({ hours: 0, minutes: 0, seconds: 0 });
   const totalStudents = 2000;
+
+  const getQuizTargetTime = () => {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    return new Date(`${today}T20:00:00+05:30`).getTime();
+  };
+  const [quizTargetTime] = useState(getQuizTargetTime);
 
   const [hasParentalConsent, setHasParentalConsent] = useState(false); // for age 13-17
 
@@ -175,38 +182,6 @@ export default function LandingPage() {
     };
   }, [user]);
 
-  // Countdown timer for upcoming quiz (8 PM IST)
-  useEffect(() => {
-    const calculateCountdown = () => {
-      const now = new Date();
-      const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      
-      // Calculate 8:00 PM IST explicitly regardless of browser timezone
-      const quizTime = new Date(`${today}T20:00:00+05:30`);
-      const diffMs = quizTime - now;
-
-      if (diffMs <= 0) {
-        setCountdown({ hours: 0, minutes: 0, seconds: 0 });
-        return;
-      }
-
-      const totalSeconds = Math.floor(diffMs / 1000);
-      const hours = Math.floor(totalSeconds / 3600);
-      const minutes = Math.floor((totalSeconds % 3600) / 60);
-      const seconds = totalSeconds % 60;
-
-      setCountdown({ hours, minutes, seconds });
-    };
-
-    // Calculate immediately
-    calculateCountdown();
-
-    // Update every second
-    const interval = setInterval(calculateCountdown, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
-
   const handleJoin = async () => {
     if (!user) {
       navigate("/login");
@@ -270,23 +245,18 @@ export default function LandingPage() {
         {/* Status and Countdown Display */}
         <div className="countdown-wrapper">
           {/* Countdown Timer Section */}
-          <div className="countdown-timer-section">
-            <div className="countdown-display">
-              <div className="countdown-block">
-                <div className="countdown-number">{String(countdown.hours).padStart(2, '0')}</div>
-                <div className="countdown-label">Hours</div>
-              </div>
-              <div className="countdown-separator">:</div>
-              <div className="countdown-block">
-                <div className="countdown-number">{String(countdown.minutes).padStart(2, '0')}</div>
-                <div className="countdown-label">Minutes</div>
-              </div>
-              <div className="countdown-separator">:</div>
-              <div className="countdown-block">
-                <div className="countdown-number">{String(countdown.seconds).padStart(2, '0')}</div>
-                <div className="countdown-label">Seconds</div>
-              </div>
-            </div>
+          <div className="countdown-timer-section" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <FlipClockCountdown
+              to={quizTargetTime}
+              daysInHours={true}
+              hideOnComplete={false}
+              renderMap={[false, true, true, true]}
+              labels={['Days', 'Hours', 'Minutes', 'Seconds']}
+              digitBlockStyle={{ width: 36, height: 48, fontSize: 26, background: '#660000', color: '#fff' }}
+              labelStyle={{ fontSize: 11, fontWeight: 600, color: '#660000', textTransform: 'uppercase' }}
+              separatorStyle={{ color: '#660000', size: '5px' }}
+              dividerStyle={{ color: 'rgba(255,255,255,0.25)', height: 1 }}
+            />
           </div>
 
           {/* Status Badge Section */}
