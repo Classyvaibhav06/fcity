@@ -125,6 +125,15 @@ export default function QuizPage() {
     }
   }, [quizState, currentQuestion]);
 
+  useEffect(() => {
+    if (['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'].includes(quizState)) {
+      const redirectTimer = setTimeout(() => {
+        navigate('/quiz-analytics', { replace: true });
+      }, 1500);
+      return () => clearTimeout(redirectTimer);
+    }
+  }, [quizState, navigate]);
+
   // Countdown timer for scheduled quiz
   useEffect(() => {
     const calculateCountdown = () => {
@@ -481,15 +490,6 @@ export default function QuizPage() {
       </div>
     );
   }
-
-  useEffect(() => {
-    if (['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'].includes(quizState)) {
-      const redirectTimer = setTimeout(() => {
-        navigate('/quiz-analytics', { replace: true });
-      }, 1500);
-      return () => clearTimeout(redirectTimer);
-    }
-  }, [quizState, navigate]);
 
   if (['ENDED', 'FINALIZED', 'RESULT_PUBLISHED'].includes(quizState)) {
     return (
