@@ -174,20 +174,8 @@ router.post("/quiz", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), async (req, re
   try {
     const { quizDate, title, description, questions, classGrade } = req.body;
     
-    // Use provided quizDate or default to today
+    // Use provided quizDate or default to today (IST)
     const targetDate = quizDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    
-    const now = new Date();
-    const istTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Kolkata"}));
-    const lockTime = new Date(istTime);
-    lockTime.setHours(19, 50, 0, 0); // 7:50 PM IST
-
-    // Prevent quiz creation/modification after 7:50 PM IST for today's quiz
-    if (targetDate === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) && istTime >= lockTime) {
-      return res.status(400).json({
-        message: 'Quiz questions are locked after 7:50 PM IST. No modifications allowed.'
-      });
-    }
 
     // Validate that exactly 50 question IDs are provided
     if (!questions || !Array.isArray(questions) || questions.length !== 50) {
@@ -226,14 +214,11 @@ router.post("/quiz", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), async (req, re
 
     const existingQuiz = await Quiz.findOne({ quizDate: targetDate });
 
-    // Only prevent modification if quiz is LIVE (currently running)
-    if (existingQuiz && existingQuiz.state === 'LIVE') {
-      return res.status(400).json({ message: 'Cannot modify quiz while it is live' });
-    }
-
-    // Delete existing quiz if it's in DRAFT, ENDED, or RESULT_PUBLISHED state (allows recreation)
-    if (existingQuiz && ['DRAFT', 'PAYMENT_CLOSED', 'ENDED', 'RESULT_PUBLISHED'].includes(existingQuiz.state)) {
-      await Quiz.deleteOne({ _id: existingQuiz._id });
+    // Only one quiz allowed per date; admin can schedule different dates or delete first
+    if (existingQuiz) {
+      return res.status(400).json({
+        message: `A quiz already exists for ${targetDate}. Delete it first to upload a new one for that day.`
+      });
     }
 
     // Create quiz with question IDs
@@ -257,18 +242,7 @@ router.post("/quiz", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), async (req, re
 // CSV Upload for Quiz Questions (QUIZ_ADMIN or SUPER_ADMIN)
 router.post("/quiz/upload", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), upload.single('csv'), async (req, res) => {
   try {
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    const now = new Date();
-    const istTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Kolkata"}));
-    const lockTime = new Date(istTime);
-    lockTime.setHours(19, 50, 0, 0); // 7:50 PM IST
-
-    // Prevent quiz creation/modification after 7:50 PM IST
-    if (istTime >= lockTime) {
-      return res.status(400).json({
-        message: 'Quiz questions are locked after 7:50 PM IST. No modifications allowed.'
-      });
-    }
+    const targetDate = req.body?.quizDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
     if (!req.file) {
       return res.status(400).json({ message: 'CSV file is required' });
@@ -286,8 +260,6 @@ router.post("/quiz/upload", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), upload.
         .pipe(csv())
         .on('data', (row) => {
           rowCount++;
-          // Skip header
-          if (rowCount === 1) return;
           
           const { question, optionA, optionB, optionC, optionD, correctAnswer } = row;
           
@@ -332,21 +304,20 @@ router.post("/quiz/upload", roleRequired(["QUIZ_ADMIN", "SUPER_ADMIN"]), upload.
               return;
             }
 
-            // Delete existing quiz if it's not currently LIVE
-            const existingQuiz = await Quiz.findOne({ quizDate: today });
-            if (existingQuiz && existingQuiz.state === 'LIVE') {
-              resolve(res.status(400).json({ message: 'Cannot modify quiz while it is live' }));
+            // Only one quiz allowed per date
+            const existingQuiz = await Quiz.findOne({ quizDate: targetDate });
+            if (existingQuiz) {
+              resolve(res.status(400).json({
+                message: `A quiz already exists for ${targetDate}. Delete it first to upload a new one for that day.`
+              }));
               return;
-            }
-            if (existingQuiz && ['DRAFT', 'PAYMENT_CLOSED', 'CREATED', 'CLOSED', 'ENDED', 'FINALIZED', 'RESULT_PUBLISHED'].includes(existingQuiz.state)) {
-              await Quiz.deleteOne({ _id: existingQuiz._id });
             }
 
             // Create quiz
             const quiz = await Quiz.create({
-              quizDate: today,
+              quizDate: targetDate,
               questions: questions,
-              state: 'LOCKED', // Create in LOCKED state to prevent auto-start
+              state: 'SCHEDULED',
               tier: 'BRONZE',
               minStreakRequired: 0,
               subscriptionRequired: 'FREE',
