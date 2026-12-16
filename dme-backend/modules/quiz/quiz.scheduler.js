@@ -55,13 +55,10 @@ export async function recoverQuizState() {
       console.log(`[RECOVERY] Finalizing winners for completed quiz ${today}`);
       await QuizService.finalizeWinners(today);
     }
-    // Quiz finalized >= 30 minutes ago but not yet published
+    // Quiz finalized but not yet published -> publish immediately
     else if (quiz.state === "FINALIZED") {
-      const refTime = new Date(quiz.endedAt || quiz.finalizedAt || Date.now()).getTime();
-      if (Date.now() - refTime >= 30 * 60 * 1000) {
-        console.log(`[RECOVERY] Publishing results for finalized quiz ${today}`);
-        await QuizService.publishQuizResults(today);
-      }
+      console.log(`[RECOVERY] Publishing results for finalized quiz ${today}`);
+      await QuizService.publishQuizResults(today);
     }
   } catch (err) {
     console.error("[QUIZ] Error during crash recovery:", err);
@@ -157,10 +154,10 @@ export function startQuizScheduler() {
     )
   );
 
-  // 5️⃣ Publish results 30 minutes after quiz end at 21:00 IST
+  // 5️⃣ Publish results at 20:30 IST (safety net if quiz ended early or was finalized)
   scheduledTasks.push(
     cron.schedule(
-      "0 21 * * *",
+      "30 20 * * *",
       async () => {
         const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
         try {

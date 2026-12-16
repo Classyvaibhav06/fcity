@@ -1239,6 +1239,7 @@ export async function publishQuizResults(quizDate) {
 
   try {
     await redisClient.del(`winners:${quizDate}`);
+    await redisClient.del(`winners:v2:${quizDate}`);
   } catch {
     // ignore cache clear errors
   }
@@ -1282,23 +1283,16 @@ export async function endQuiz(quizDate) {
     }
   }
 
-  // Evaluate winners (moves quiz to FINALIZED; admin can view immediately)
+  // Evaluate winners and publish results immediately (no 30-minute delay)
   await calculateAndPersistWinners(quizDate);
 
-  // Schedule public result publication & Top 20 winner notifications 30 minutes after quiz end
   if (publishTimers.has(quizDate)) {
     clearTimeout(publishTimers.get(quizDate));
-  }
-  const PUBLISH_DELAY_MS = 30 * 60 * 1000;
-  const timer = setTimeout(() => {
     publishTimers.delete(quizDate);
-    publishQuizResults(quizDate).catch(err =>
-      console.error(`Error publishing results for ${quizDate}:`, err)
-    );
-  }, PUBLISH_DELAY_MS);
-  publishTimers.set(quizDate, timer);
+  }
 
-  console.log(`Quiz ${quizDate} ended and evaluated; public results scheduled in 30 minutes`);
+  await publishQuizResults(quizDate);
+  console.log(`Quiz ${quizDate} ended, evaluated, and results published`);
 }
 
 export async function getCurrentQuestion(userId) {
