@@ -29,13 +29,8 @@ export default function WinnersPage() {
   const [resultPublished, setResultPublished] = useState(false);
   const [autoRefreshTimer, setAutoRefreshTimer] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
   const [windowDimensions, setWindowDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const [confettiSource, setConfettiSource] = useState({
-    x: window.innerWidth / 2,
-    y: window.innerHeight / 3,
-    w: 12,
-    h: 12,
-  });
   const trophyRef = useRef(null);
 
   const autoRefreshRef = useRef(null);
@@ -50,26 +45,13 @@ export default function WinnersPage() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Trigger confetti on page load, bursting from behind the trophy
+  // Trigger dual left & right party popper confetti on load and date change
   useEffect(() => {
     setShowConfetti(true);
-    const frame = requestAnimationFrame(() => {
-      const rect = trophyRef.current?.getBoundingClientRect();
-      if (rect) {
-        setConfettiSource({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-          w: 12,
-          h: 12,
-        });
-      }
-    });
-    const timer = setTimeout(() => setShowConfetti(false), 4500);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
-  }, []);
+    setConfettiKey((k) => k + 1);
+    const timer = setTimeout(() => setShowConfetti(false), 5000);
+    return () => clearTimeout(timer);
+  }, [selectedDate]);
 
   useEffect(() => {
     loadWinners(selectedDate);
@@ -162,21 +144,45 @@ export default function WinnersPage() {
 
   return (
     <>
-      {/* Single refined confetti burst from behind the trophy */}
+      {/* Dual party popper confetti bursting from both left and right sides */}
       {showConfetti && (
         <div className="premium-confetti" aria-hidden="true">
           <Confetti
+            key={`left-${confettiKey}`}
             width={windowDimensions.width}
             height={windowDimensions.height}
-            numberOfPieces={55}
+            numberOfPieces={90}
             recycle={false}
-            gravity={0.38}
-            friction={0.94}
-            wind={0.005}
-            initialVelocityX={{ min: -5, max: 5 }}
-            initialVelocityY={{ min: -10, max: -5 }}
-            colors={['#FFD166', '#F6BD60', '#E63946', '#FFFFFF', '#D4AF37']}
-            confettiSource={confettiSource}
+            gravity={0.32}
+            friction={0.97}
+            initialVelocityX={{ min: 6, max: 18 }}
+            initialVelocityY={{ min: -18, max: -8 }}
+            colors={['#FFD166', '#F6BD60', '#E63946', '#FFFFFF', '#D4AF37', '#06D6A0', '#4CC9F0']}
+            confettiSource={{
+              x: 0,
+              y: Math.round(windowDimensions.height * 0.72),
+              w: 12,
+              h: 12,
+            }}
+            style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none' }}
+          />
+          <Confetti
+            key={`right-${confettiKey}`}
+            width={windowDimensions.width}
+            height={windowDimensions.height}
+            numberOfPieces={90}
+            recycle={false}
+            gravity={0.32}
+            friction={0.97}
+            initialVelocityX={{ min: -18, max: -6 }}
+            initialVelocityY={{ min: -18, max: -8 }}
+            colors={['#FFD166', '#F6BD60', '#E63946', '#FFFFFF', '#D4AF37', '#06D6A0', '#4CC9F0']}
+            confettiSource={{
+              x: Math.max(0, windowDimensions.width - 12),
+              y: Math.round(windowDimensions.height * 0.72),
+              w: 12,
+              h: 12,
+            }}
             style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none' }}
           />
         </div>
