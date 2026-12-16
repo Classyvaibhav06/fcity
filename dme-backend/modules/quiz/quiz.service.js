@@ -265,36 +265,34 @@ export async function finalizeQuizAttempt(userId, quizDate) {
       eligibility = evaluateEligibility({ user, payment, quiz });
     }
 
-    // Calculate score - but set to 0 if not eligible
+    // Calculate score for all attempts (paid & unpaid); eligibility/counted flags still control leaderboard inclusion
     // Map shuffled answers back to original question order
     let score = 0;
-    if (eligibility.eligible) {
-      const questionOrder = attempt.questionOrder || quiz.questions.map((_, i) => i);
-      const optionOrders = attempt.optionOrders || [];
-      
-      quiz.questions.forEach((originalQuestion, originalIndex) => {
-        // Find which shuffled question index this original question is at
-        const shuffledIndex = questionOrder.indexOf(originalIndex);
-        
-        if (shuffledIndex >= 0 && attempt.answers[shuffledIndex] !== undefined) {
-          // Get shuffled answer
-          const shuffledAnswer = attempt.answers[shuffledIndex];
-          
-          // Map shuffled answer back to original option index
-          if (optionOrders[shuffledIndex] && optionOrders[shuffledIndex].length === 4) {
-            const originalAnswerIndex = optionOrders[shuffledIndex][shuffledAnswer];
-            if (originalAnswerIndex === originalQuestion.correctIndex) {
-              score++;
-            }
-          } else {
-            // Fallback: if no option order, assume answer is already in original order
-            if (shuffledAnswer === originalQuestion.correctIndex) {
-              score++;
-            }
+    const questionOrder = attempt.questionOrder || quiz.questions.map((_, i) => i);
+    const optionOrders = attempt.optionOrders || [];
+
+    quiz.questions.forEach((originalQuestion, originalIndex) => {
+      // Find which shuffled question index this original question is at
+      const shuffledIndex = questionOrder.indexOf(originalIndex);
+
+      if (shuffledIndex >= 0 && attempt.answers[shuffledIndex] !== undefined && attempt.answers[shuffledIndex] !== null) {
+        // Get shuffled answer
+        const shuffledAnswer = attempt.answers[shuffledIndex];
+
+        // Map shuffled answer back to original option index
+        if (optionOrders[shuffledIndex] && optionOrders[shuffledIndex].length === 4) {
+          const originalAnswerIndex = optionOrders[shuffledIndex][shuffledAnswer];
+          if (originalAnswerIndex === originalQuestion.correctIndex) {
+            score++;
+          }
+        } else {
+          // Fallback: if no option order, assume answer is already in original order
+          if (shuffledAnswer === originalQuestion.correctIndex) {
+            score++;
           }
         }
-      });
-    }
+      }
+    });
 
     attempt.score = score;
     attempt.totalTimeMs = computeAttemptTotalTimeMs(attempt);
