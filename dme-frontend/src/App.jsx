@@ -84,7 +84,7 @@ function AppContent() {
         <Route path="/quiz" element={<ProtectedRoute><QuizPage /></ProtectedRoute>} />
         <Route path="/winners" element={<ProtectedRoute><WinnersPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-        <Route path="/edit-profile" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
+        <Route path="/edit-profile" element={<ProtectedRoute><ProfilePage scrollToEdit /></ProtectedRoute>} />
         <Route path="/payment" element={<ProtectedRoute><PaymentPage /></ProtectedRoute>} />
         <Route path="/payment-history" element={<ProtectedRoute><PaymentHistoryPage /></ProtectedRoute>} />
         <Route path="/quiz-analytics" element={<ProtectedRoute><QuizAnalyticsPage /></ProtectedRoute>} />

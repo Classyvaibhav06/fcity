@@ -1,15 +1,17 @@
 // // frontend/src/pages/ProfilePage.jsx
 // frontend/src/pages/ProfilePage.jsx
-import React, { useContext, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useContext, useState, useEffect, useRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
+import { useTranslation } from "../context/LanguageContext";
 import DarkModeToggle from "../components/DarkModeToggle";
 import API from "../utils/api";
 import "../styles/global.css";
 import { getImageURL } from "../utils/imageHelper";
 
-export default function ProfilePage() {
-  const { user, logout, refreshUser } = useContext(AuthContext);
+export default function ProfilePage({ scrollToEdit = false }) {
+  const { user, logout, updateUser, refreshUser } = useContext(AuthContext);
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [payments, setPayments] = useState([]);
@@ -18,6 +20,111 @@ export default function ProfilePage() {
   const [referralCode, setReferralCode] = useState(user?.referralCode || null);
   const [generatingCode, setGeneratingCode] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const editSectionRef = useRef(null);
+
+  // Edit Profile form state
+  const [form, setForm] = useState({
+    fullName: user?.fullName || user?.name || "",
+    username: user?.username || "",
+    phone: user?.phone || "",
+    email: user?.email || "",
+    age: user?.age || "",
+    gender: user?.gender || "Other",
+    schoolName: user?.schoolName || "",
+    classGrade: user?.classGrade || "",
+  });
+  const [profileImage, setProfileImage] = useState(null);
+  const [previewImage, setPreviewImage] = useState(
+    user?.profileImage ? getImageURL(user.profileImage) : null
+  );
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [editSuccess, setEditSuccess] = useState("");
+
+  // Sync form fields when user context updates
+  useEffect(() => {
+    if (!user) return;
+    setForm({
+      fullName: user.fullName || user.name || "",
+      username: user.username || "",
+      phone: user.phone || "",
+      email: user.email || "",
+      age: user.age ?? "",
+      gender: user.gender || "Other",
+      schoolName: user.schoolName || "",
+      classGrade: user.classGrade || "",
+    });
+    if (user.profileImage && !profileImage) {
+      setPreviewImage(getImageURL(user.profileImage));
+    }
+  }, [user]);
+
+  // Smooth scroll to edit section when requested via /edit-profile or #edit-profile-section
+  useEffect(() => {
+    if (scrollToEdit || location.hash === "#edit-profile-section") {
+      const timer = setTimeout(() => {
+        editSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [scrollToEdit, location.hash]);
+
+  const handleEditChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setEditError("Please select an image file");
+    if (file.size > 5 * 1024 * 1024) return setEditError("Image must be <5MB");
+
+    setEditError("");
+    setProfileImage(file);
+
+    const reader = new FileReader();
+    reader.onload = (ev) => setPreviewImage(ev.target.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    setEditLoading(true);
+    setEditError("");
+    setEditSuccess("");
+    try {
+      const formData = new FormData();
+      formData.append("fullName", form.fullName);
+      formData.append("username", form.username);
+      formData.append("email", form.email);
+      formData.append("age", form.age);
+      formData.append("gender", form.gender);
+      formData.append("schoolName", form.schoolName);
+      formData.append("classGrade", form.classGrade);
+      if (profileImage) formData.append("profileImage", profileImage);
+
+      const { data } = await API.put("/auth/profile", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      updateUser(data.user);
+      await refreshUser();
+      setPreviewImage(data.user?.profileImage ? getImageURL(data.user.profileImage) : null);
+      setProfileImage(null);
+      setEditSuccess("Profile updated successfully!");
+
+      if (data.user.profileCompleted && !user?.profileCompleted) {
+        setTimeout(() => navigate("/payment"), 1500);
+      } else {
+        setTimeout(() => setEditSuccess(""), 4000);
+      }
+    } catch (err) {
+      console.error(err);
+      setEditError(err.response?.data?.message || "Failed to update profile");
+      setTimeout(() => setEditError(""), 5000);
+    } finally {
+      setEditLoading(false);
+    }
+  };
 
   // Generate referral code if not already present
   useEffect(() => {
@@ -340,7 +447,10 @@ export default function ProfilePage() {
           {/* Profile Tab */}
           {activeTab === 'profile' && (
             <div className="profile-actions">
-              <button className="action-button primary" onClick={() => navigate("/edit-profile")}>
+              <button
+                className="action-button primary"
+                onClick={() => editSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
                 Edit Profile
               </button>
               <button className="action-button secondary">Change Password</button>
@@ -407,6 +517,246 @@ export default function ProfilePage() {
               )}
             </div>
           )}
+        </div>
+
+        {/* Combined Edit Profile Section (scroll down from Profile) */}
+        <div
+          id="edit-profile-section"
+          ref={editSectionRef}
+          className="auth-box"
+          style={{ marginTop: "24px", width: "100%", maxWidth: "600px" }}
+        >
+          <h2>{t("editProfile")}</h2>
+          <p className="auth-subtitle">{t("updateProfile")}</p>
+
+          {editError && <div className="error-message">{editError}</div>}
+          {editSuccess && <div className="success-message">{editSuccess}</div>}
+
+          <form onSubmit={handleEditSubmit}>
+            <div className="input-group">
+              <label>{t("profilePicture")}</label>
+              <div className="profile-image-upload">
+                <div
+                  className="profile-image-preview"
+                  style={{ position: "relative", width: 120, height: 120 }}
+                >
+                  {previewImage ? (
+                    <img
+                      src={previewImage}
+                      alt={t("profilePreview")}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        borderRadius: "50%",
+                        objectFit: "cover",
+                      }}
+                      onError={(e) => (e.target.style.display = "none")}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        borderRadius: "50%",
+                        backgroundColor: "var(--color-primary)",
+                        color: "#fff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "36px",
+                        fontWeight: "bold",
+                      }}
+                    >
+                      {(user?.fullName || user?.username || "U").charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  id="profileImage"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  style={{ display: "none" }}
+                />
+                <label htmlFor="profileImage" className="upload-button">
+                  {t("chooseImage")}
+                </label>
+              </div>
+            </div>
+
+            <div className="input-group">
+              <label>{t("fullName")} <span style={{ color: "red" }}>*</span></label>
+              <input
+                type="text"
+                name="fullName"
+                value={form.fullName}
+                onChange={handleEditChange}
+                required
+                minLength={2}
+                maxLength={50}
+              />
+            </div>
+
+            <div className="input-group">
+              <label>{t("username")} <span style={{ color: "red" }}>*</span></label>
+              <input
+                type="text"
+                name="username"
+                value={form.username}
+                onChange={handleEditChange}
+                required
+                minLength={3}
+                maxLength={30}
+                pattern="[a-zA-Z0-9_]+"
+              />
+            </div>
+
+            <div className="input-group">
+              <label>{t("emailOptional")}</label>
+              <input
+                type="email"
+                name="email"
+                value={form.email}
+                onChange={handleEditChange}
+                placeholder="your@email.com"
+              />
+            </div>
+
+            <div className="input-group">
+              <label>
+                {t("age")}{" "}
+                {(user?.profileCompleted === false ||
+                  user?.age === null ||
+                  user?.age === undefined ||
+                  user?.age === "") && <span style={{ color: "red" }}>*</span>}
+              </label>
+              <input
+                type="number"
+                name="age"
+                value={form.age}
+                onChange={handleEditChange}
+                min={13}
+                max={99}
+                placeholder={t("enterAge")}
+                required={
+                  user?.profileCompleted === false ||
+                  !(user?.age !== null && user?.age !== undefined && user?.age !== "")
+                }
+                disabled={user?.profileCompleted === true}
+                style={{
+                  backgroundColor: user?.profileCompleted === true ? "#f8f9fa" : "white",
+                  cursor: user?.profileCompleted === true ? "not-allowed" : "text",
+                }}
+              />
+              {user?.profileCompleted === true && (
+                <small style={{ color: "#6c757d", fontSize: "12px" }}>
+                  Age cannot be changed once profile is completed
+                </small>
+              )}
+            </div>
+
+            <div className="input-group">
+              <label>
+                {t("schoolCoaching")}{" "}
+                {(user?.profileCompleted === false ||
+                  user?.schoolName === null ||
+                  user?.schoolName === undefined ||
+                  user?.schoolName === "") && <span style={{ color: "red" }}>*</span>}
+              </label>
+              <input
+                type="text"
+                name="schoolName"
+                value={form.schoolName}
+                onChange={handleEditChange}
+                placeholder={t("enterSchool")}
+                required={
+                  user?.profileCompleted === false ||
+                  !(user?.schoolName !== null && user?.schoolName !== undefined && user?.schoolName !== "")
+                }
+                disabled={user?.profileCompleted === true}
+                style={{
+                  backgroundColor: user?.profileCompleted === true ? "#f8f9fa" : "white",
+                  cursor: user?.profileCompleted === true ? "not-allowed" : "text",
+                }}
+              />
+              {user?.profileCompleted === true && (
+                <small style={{ color: "#6c757d", fontSize: "12px" }}>
+                  School/Coaching name cannot be changed once profile is completed
+                </small>
+              )}
+            </div>
+
+            <div className="input-group">
+              <label>
+                {t("classGrade")}{" "}
+                {(user?.profileCompleted === false ||
+                  user?.classGrade === null ||
+                  user?.classGrade === undefined ||
+                  user?.classGrade === "") && <span style={{ color: "red" }}>*</span>}
+              </label>
+              <select
+                name="classGrade"
+                value={form.classGrade}
+                onChange={handleEditChange}
+                required={
+                  user?.profileCompleted === false ||
+                  !(user?.classGrade !== null && user?.classGrade !== undefined && user?.classGrade !== "")
+                }
+                disabled={user?.profileCompleted === true}
+                style={{
+                  backgroundColor: user?.profileCompleted === true ? "#f8f9fa" : "white",
+                  cursor: user?.profileCompleted === true ? "not-allowed" : "pointer",
+                }}
+              >
+                <option value="">{t("selectClass")}</option>
+                <option value="10th">10th Class</option>
+                <option value="12th">12th Class</option>
+                <option value="Other">{t("other")}</option>
+              </select>
+              {user?.profileCompleted === true && (
+                <small style={{ color: "#6c757d", fontSize: "12px" }}>
+                  Class/Grade cannot be changed once profile is completed
+                </small>
+              )}
+            </div>
+
+            <div className="input-group">
+              <label>
+                {t("gender")}{" "}
+                {(user?.profileCompleted === false ||
+                  user?.gender === null ||
+                  user?.gender === undefined ||
+                  user?.gender === "") && <span style={{ color: "red" }}>*</span>}
+              </label>
+              <select
+                name="gender"
+                value={form.gender}
+                onChange={handleEditChange}
+                required={
+                  user?.profileCompleted === false ||
+                  !(user?.gender !== null && user?.gender !== undefined && user?.gender !== "")
+                }
+                disabled={user?.profileCompleted === true}
+                style={{
+                  backgroundColor: user?.profileCompleted === true ? "#f8f9fa" : "white",
+                  cursor: user?.profileCompleted === true ? "not-allowed" : "pointer",
+                }}
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">{t("other")}</option>
+              </select>
+              {user?.profileCompleted === true && (
+                <small style={{ color: "#6c757d", fontSize: "12px" }}>
+                  Gender cannot be changed once profile is completed
+                </small>
+              )}
+            </div>
+
+            <button type="submit" className="auth-button" disabled={editLoading}>
+              {editLoading ? "⌛️" + t("loading") + "..." : t("updateProfile")}
+            </button>
+          </form>
         </div>
       </div>
     </>

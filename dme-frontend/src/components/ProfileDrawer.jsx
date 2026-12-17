@@ -123,7 +123,7 @@ export default function ProfileDrawer({ open, onClose }) {
           </p>
         </div>
 
-        <div className="sidebar-item" onClick={() => (window.location.href = "/edit-profile")}>
+        <div className="sidebar-item" onClick={() => (window.location.href = "/profile")}>
           👤 {t("Edit Profile")}
         </div>
         <div className="sidebar-item" onClick={() => (window.location.href = "/quiz-analytics")}>
