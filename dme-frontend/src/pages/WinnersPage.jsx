@@ -3,7 +3,7 @@
 import * as motion from "motion/react-client";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import Confetti from "react-confetti";
+import PartyPopperConfetti from "../components/PartyPopperConfetti";
 import DarkModeToggle from "../components/DarkModeToggle";
 import { AuthContext } from "../context/AuthContext";
 import { useTranslation } from "../context/LanguageContext";
@@ -30,27 +30,14 @@ export default function WinnersPage() {
   const [autoRefreshTimer, setAutoRefreshTimer] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
-  const [windowDimensions, setWindowDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
   const trophyRef = useRef(null);
 
   const autoRefreshRef = useRef(null);
 
-  // Handle window resize for confetti
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowDimensions({ width: window.innerWidth, height: window.innerHeight });
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // Trigger dual left & right party popper confetti on load and date change
+  // Trigger dual left & right party popper burst on load and date change
   useEffect(() => {
     setShowConfetti(true);
     setConfettiKey((k) => k + 1);
-    const timer = setTimeout(() => setShowConfetti(false), 5000);
-    return () => clearTimeout(timer);
   }, [selectedDate]);
 
   useEffect(() => {
@@ -144,48 +131,12 @@ export default function WinnersPage() {
 
   return (
     <>
-      {/* Dual party popper confetti bursting from both left and right sides */}
+      {/* Dual party popper burst from left and right with confetti pieces, ribbons & string threads */}
       {showConfetti && (
-        <div className="premium-confetti" aria-hidden="true">
-          <Confetti
-            key={`left-${confettiKey}`}
-            width={windowDimensions.width}
-            height={windowDimensions.height}
-            numberOfPieces={90}
-            recycle={false}
-            gravity={0.32}
-            friction={0.97}
-            initialVelocityX={{ min: 6, max: 18 }}
-            initialVelocityY={{ min: -18, max: -8 }}
-            colors={['#FFD166', '#F6BD60', '#E63946', '#FFFFFF', '#D4AF37', '#06D6A0', '#4CC9F0']}
-            confettiSource={{
-              x: 0,
-              y: Math.round(windowDimensions.height * 0.72),
-              w: 12,
-              h: 12,
-            }}
-            style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none' }}
-          />
-          <Confetti
-            key={`right-${confettiKey}`}
-            width={windowDimensions.width}
-            height={windowDimensions.height}
-            numberOfPieces={90}
-            recycle={false}
-            gravity={0.32}
-            friction={0.97}
-            initialVelocityX={{ min: -18, max: -6 }}
-            initialVelocityY={{ min: -18, max: -8 }}
-            colors={['#FFD166', '#F6BD60', '#E63946', '#FFFFFF', '#D4AF37', '#06D6A0', '#4CC9F0']}
-            confettiSource={{
-              x: Math.max(0, windowDimensions.width - 12),
-              y: Math.round(windowDimensions.height * 0.72),
-              w: 12,
-              h: 12,
-            }}
-            style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none' }}
-          />
-        </div>
+        <PartyPopperConfetti
+          triggerKey={confettiKey}
+          onComplete={() => setShowConfetti(false)}
+        />
       )}
 
       <header className="header">
